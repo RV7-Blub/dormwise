@@ -1,0 +1,195 @@
+import { useEffect, useState } from "react";
+import { motion } from "motion/react";
+import { TriangleAlert } from "lucide-react";
+import {
+  KATEGORI_LAIN,
+  cekTeks,
+  hariIni,
+  labelBulan,
+  persen,
+  rupiah,
+  statusAnggaran,
+  tanggalValid,
+  totalDari,
+  trxBulan,
+  uraikanAngka,
+  type DataDormWise,
+} from "@/lib/dormwise";
+import type { InputLain, InputPembelian } from "@/hooks/use-dormwise";
+import { EXPO, Field, INPUT, Segmented, Sheet, Switch } from "./primitives";
+import type { CatatAwal, ToastFn } from "./types";
+
+/** Menu 3 "Catat pengeluaran", lengkap dengan pratinjau anggaran sebelum disimpan. */
+export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, toast }: {
+  awal: CatatAwal | null;
+  data: DataDormWise;
+  onClose: () => void;
+  onBeli: (x: InputPembelian) => void;
+  onLain: (x: InputLain) => void;
+  toast: ToastFn;
+}) {
+  const [mode, setMode] = useState<"beli" | "lain">("beli");
+  const [kode, setKode] = useState("");
+  const [jumlahT, setJumlahT] = useState("1");
+  const [hargaT, setHargaT] = useState("");
+  const [perbarui, setPerbarui] = useState(false);
+  const [nama, setNama] = useState("");
+  const [kategori, setKategori] = useState(KATEGORI_LAIN[0]);
+  const [totalT, setTotalT] = useState("");
+  const [tanggal, setTanggal] = useState(hariIni());
+  const [ket, setKet] = useState("");
+  const [coba, setCoba] = useState(false);
+
+  useEffect(() => {
+    if (!awal) return;
+    const k = awal.kode ?? data.barang[0]?.kode ?? "";
+    const b = data.barang.find((x) => x.kode === k);
+    setMode(data.barang.length ? awal.mode : "lain");
+    setKode(k);
+    setHargaT(b ? String(b.harga) : "");
+    setJumlahT(String(awal.jumlah ?? 1));
+    setPerbarui(false);
+    setNama("");
+    setKategori(KATEGORI_LAIN[0]);
+    setTotalT("");
+    const kini = hariIni();
+    setTanggal(kini.startsWith(data.pengaturan.bulanAktif) || data.pengaturan.bulanAktif > kini.slice(0, 7) ? kini : `${data.pengaturan.bulanAktif}-01`);
+    setKet(awal.dariBelanja ? "Dari daftar belanja" : "");
+    setCoba(false);
+    // hanya saat lembar dibuka
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awal]);
+
+  const b = data.barang.find((x) => x.kode === kode);
+  const jumlah = uraikanAngka(jumlahT, { bolehNol: false });
+  const harga = uraikanAngka(hargaT);
+  const totalLain = uraikanAngka(totalT, { bolehNol: false });
+  const err = {
+    kode: mode === "beli" && !b ? "Pilih barang dari katalog" : null,
+    jumlah: mode === "beli" && !jumlah.ok ? jumlah.pesan : null,
+    harga: mode === "beli" && !harga.ok ? harga.pesan : null,
+    nama: mode === "lain" ? cekTeks(nama) : null,
+    total: mode === "lain" && !totalLain.ok ? totalLain.pesan : null,
+    tanggal: tanggalValid(tanggal) ? null : "Tanggal tidak valid",
+    ket: ket.length > 60 ? "Maksimal 60 karakter" : /[\t\n]/.test(ket) ? "Tidak boleh berisi TAB" : null,
+  };
+  const adaSalah = Object.values(err).some(Boolean);
+  const total = mode === "beli" ? (jumlah.ok && harga.ok ? jumlah.nilai * harga.nilai : 0) : totalLain.ok ? totalLain.nilai : 0;
+
+  const ymT = tanggalValid(tanggal) ? tanggal.slice(0, 7) : data.pengaturan.bulanAktif;
+  const sebelum = totalDari(trxBulan(data.transaksi, ymT));
+  const anggaran = data.pengaturan.anggaran;
+  const stSesudah = statusAnggaran(sebelum + total, anggaran);
+  const pSebelum = anggaran > 0 ? Math.min(1, sebelum / anggaran) : 0;
+  const pSesudah = anggaran > 0 ? Math.min(1, (sebelum + total) / anggaran) : 0;
+  const dibelanja = b ? data.belanja.find((i) => i.kode === b.kode) : undefined;
+
+  const simpan = () => {
+    setCoba(true);
+    if (adaSalah) return;
+    if (mode === "beli" && b && jumlah.ok && harga.ok) {
+      onBeli({ kode: b.kode, jumlah: jumlah.nilai, hargaSatuan: harga.nilai, tanggal, keterangan: ket, perbaruiHarga: perbarui });
+      toast(`Tercatat: ${jumlah.nilai}× ${b.nama} · ${rupiah(total)}. Stok jadi ${b.stok + jumlah.nilai}.`);
+    } else if (mode === "lain" && totalLain.ok) {
+      onLain({ nama, kategori, total: totalLain.nilai, tanggal, keterangan: ket });
+      toast(`Tercatat: ${nama.trim()} · ${rupiah(total)}`);
+    } else return;
+    if (stSesudah.level === "lewat") toast(`Anggaran ${labelBulan(ymT)} terlampaui ${rupiah(-stSesudah.sisa)}!`, "warn");
+    else if (stSesudah.level === "waspada") toast(`Pengeluaran sudah ${persen(stSesudah.rasio)} dari anggaran.`, "warn");
+    onClose();
+  };
+
+  return (
+    <Sheet
+      open={!!awal}
+      onClose={onClose}
+      title="Catat pengeluaran"
+      footer={<>
+        <button type="button" className="dw-btn dw-btn-ghost" onClick={onClose}>Batal</button>
+        <button type="button" className="dw-btn dw-btn-ink" onClick={simpan}>Simpan {total > 0 ? rupiah(total) : ""}</button>
+      </>}
+    >
+      <Segmented<"beli" | "lain">
+        label="Jenis pengeluaran"
+        items={[{ id: "beli", label: "Beli barang" }, { id: "lain", label: "Pengeluaran lain" }]}
+        value={mode}
+        onChange={(m) => { setMode(m); setCoba(false); }}
+      />
+      <p className="dw-faint -mt-2 text-[13px]">
+        {mode === "beli" ? "Barang dari katalog stok. Stoknya otomatis bertambah." : "Makan di luar, transport, listrik, pulsa, laundry, dan lain-lain."}
+      </p>
+
+      {mode === "beli" ? (
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <Field label="Barang" err={coba ? err.kode : null} wide>
+            {data.barang.length ? (
+              <select className={INPUT} value={kode} onChange={(e) => { setKode(e.target.value); const nb = data.barang.find((x) => x.kode === e.target.value); if (nb) setHargaT(String(nb.harga)); }}>
+                {data.barang.map((x) => <option key={x.kode} value={x.kode}>{x.nama} · {x.kode} (stok {x.stok})</option>)}
+              </select>
+            ) : (
+              <p className="dw-muted text-[13px]">Katalog masih kosong. Tambahkan barang di halaman Stok dulu.</p>
+            )}
+          </Field>
+          <Field label="Jumlah" err={coba ? err.jumlah : null}>
+            <input className={INPUT} inputMode="numeric" value={jumlahT} aria-invalid={coba && !!err.jumlah} onChange={(e) => setJumlahT(e.target.value)} />
+          </Field>
+          <Field label="Harga satuan (Rp)" err={coba ? err.harga : null} hint={b && harga.ok && harga.nilai !== b.harga ? `Harga acuan ${rupiah(b.harga)}` : undefined}>
+            <input className={INPUT} inputMode="numeric" value={hargaT} aria-invalid={coba && !!err.harga} onChange={(e) => setHargaT(e.target.value)} />
+          </Field>
+          {b && harga.ok && harga.nilai !== b.harga && (
+            <div className="flex items-center justify-between gap-3 sm:col-span-2">
+              <span className="text-[13px]">Jadikan {rupiah(harga.nilai)} harga acuan baru</span>
+              <Switch on={perbarui} onChange={setPerbarui} label="Perbarui harga acuan" />
+            </div>
+          )}
+          {dibelanja && <p className="dw-banner sm:col-span-2" data-s="info">Ada di daftar belanja ({dibelanja.jumlah}). Setelah disimpan, jumlahnya otomatis dicoret.</p>}
+        </div>
+      ) : (
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <Field label="Untuk apa" err={coba ? err.nama : null} wide>
+            <input className={INPUT} value={nama} maxLength={40} placeholder="Misalnya: Makan siang, Ojek ke kampus" aria-invalid={coba && !!err.nama} onChange={(e) => setNama(e.target.value)} />
+          </Field>
+          <Field label="Kategori">
+            <select className={INPUT} value={kategori} onChange={(e) => setKategori(e.target.value)}>
+              {KATEGORI_LAIN.map((k) => <option key={k}>{k}</option>)}
+            </select>
+          </Field>
+          <Field label="Nominal (Rp)" err={coba ? err.total : null}>
+            <input className={INPUT} inputMode="numeric" value={totalT} placeholder="15000" aria-invalid={coba && !!err.total} onChange={(e) => setTotalT(e.target.value)} />
+          </Field>
+        </div>
+      )}
+
+      <div className="grid gap-3.5 sm:grid-cols-2">
+        <Field label="Tanggal" err={coba ? err.tanggal : null}>
+          <input className={INPUT} type="date" value={tanggal} aria-invalid={coba && !!err.tanggal} onChange={(e) => setTanggal(e.target.value)} />
+        </Field>
+        <Field label="Keterangan (opsional)" err={coba ? err.ket : null}>
+          <input className={INPUT} value={ket} maxLength={60} onChange={(e) => setKet(e.target.value)} />
+        </Field>
+      </div>
+
+      <section aria-label="Pratinjau anggaran" className="dw-well grid gap-2.5 rounded-[16px] p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="text-[13.5px] font-semibold">Pratinjau anggaran {labelBulan(ymT)}</h3>
+          <b className="text-[13.5px]">{anggaran > 0 ? persen((sebelum + total) / anggaran) : "—"}</b>
+        </div>
+        <div className="relative h-2.5 overflow-hidden rounded-full bg-[var(--dw-line)]" aria-hidden="true">
+          <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--dw-c2)]" style={{ width: `${pSebelum * 100}%` }} />
+          <motion.span className="absolute inset-y-0 rounded-full" style={{ left: `${pSebelum * 100}%`, background: stSesudah.level === "aman" ? "var(--dw-c1)" : "var(--dw-down)" }}
+            initial={false} animate={{ width: `${Math.max(0, pSesudah - pSebelum) * 100}%` }} transition={{ duration: 0.5, ease: EXPO }} />
+          <span className="absolute inset-y-0 w-0.5 bg-[var(--dw-warn)]" style={{ left: "90%" }} />
+        </div>
+        <p className="dw-muted text-[12.5px]">
+          Sudah terpakai {rupiah(sebelum)}{total > 0 ? <> + transaksi ini {rupiah(total)}</> : null}{anggaran > 0 ? <> dari {rupiah(anggaran)}</> : " (anggaran belum diatur)"}.
+        </p>
+        {total > 0 && stSesudah.level !== "aman" && (
+          <p className="dw-banner" data-s={stSesudah.level}>
+            <TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />
+            {stSesudah.level === "lewat" ? `Transaksi ini membuat anggaran terlampaui ${rupiah(-stSesudah.sisa)}.` : `Setelah ini pengeluaran mencapai ${persen(stSesudah.rasio)} dari anggaran.`}
+          </p>
+        )}
+      </section>
+    </Sheet>
+  );
+}

@@ -1,0 +1,484 @@
+/* =========================================================================
+   DormWise: logika inti (tanpa UI). Diterjemahkan dari dormwise.c:
+   anggaran + peringatan, stok minimum, statistik, validasi input,
+   muat katalog TSV, pencarian biner, dan daftar belanja.
+   ========================================================================= */
+
+export type Tema = "light" | "dark";
+export type Palet = "mono" | "pastel" | "ocean" | "sage";
+
+export interface Barang {
+  kode: string;
+  nama: string;
+  kategori: string;
+  harga: number;
+  stok: number;
+  stokMin: number;
+}
+
+export interface Transaksi {
+  id: string;
+  /** YYYY-MM-DD */
+  tanggal: string;
+  /** Kosong untuk pengeluaran lain (makan, transport, listrik ...). */
+  kode: string;
+  nama: string;
+  kategori: string;
+  jumlah: number;
+  hargaSatuan: number;
+  total: number;
+  keterangan: string;
+}
+
+export interface ItemBelanja {
+  kode: string;
+  jumlah: number;
+  catatan: string;
+}
+
+export interface Pengaturan {
+  /** Anggaran per bulan, dalam rupiah. */
+  anggaran: number;
+  /** YYYY-MM */
+  bulanAktif: string;
+  nama: string;
+  tema: Tema;
+  palet: Palet;
+}
+
+export interface DataDormWise {
+  versi: 1;
+  barang: Barang[];
+  transaksi: Transaksi[];
+  belanja: ItemBelanja[];
+  pengaturan: Pengaturan;
+}
+
+export const KATEGORI_BARANG = ["Makanan", "Minuman", "Kebersihan", "Perlengkapan"];
+export const KATEGORI_LAIN = ["Makan", "Transportasi", "Listrik & Air", "Pulsa & Internet", "Laundry", "Kuliah", "Lainnya"];
+
+/* ── format ─────────────────────────────────────────────────────────────── */
+export const rupiah = (n: number) => `${n < 0 ? "−" : ""}Rp ${Math.abs(Math.round(n)).toLocaleString("id-ID")}`;
+export function rupiahRingkas(n: number) {
+  const a = Math.abs(n);
+  const s = n < 0 ? "−" : "";
+  if (a >= 1e6) return `${s}Rp ${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(".", ",")} jt`;
+  if (a >= 1e3) return `${s}Rp ${Math.round(a / 1e3)} rb`;
+  return rupiah(n);
+}
+export const angka = (n: number) => Math.round(n).toLocaleString("id-ID");
+export const persen = (r: number, d = 0) => `${(r * 100).toFixed(d).replace(".", ",")}%`;
+export const inisial = (s: string) =>
+  s.replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("") || "?";
+
+export function hueKategori(k: string): number {
+  const peta: Record<string, number> = {
+    Makanan: 28, Minuman: 200, Kebersihan: 168, Perlengkapan: 262, Makan: 12, Transportasi: 222,
+    "Listrik & Air": 48, "Pulsa & Internet": 285, Laundry: 188, Kuliah: 138, Lainnya: 330,
+  };
+  if (k in peta) return peta[k];
+  let h = 0;
+  for (const c of k) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return h;
+}
+
+/* ── tanggal ────────────────────────────────────────────────────────────── */
+export const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+export const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+export const HARI_PENDEK = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+export const pad = (n: number) => String(n).padStart(2, "0");
+export const keTanggal = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const hariIni = () => keTanggal(new Date());
+export const bulanIni = () => hariIni().slice(0, 7);
+const pecah = (s: string) => s.split("-").map(Number);
+export function geserBulan(ym: string, n: number) {
+  const [y, m] = pecah(ym);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+}
+export function jumlahHari(ym: string) {
+  const [y, m] = pecah(ym);
+  return new Date(y, m, 0).getDate();
+}
+export function labelBulan(ym: string, pendek = false) {
+  const [y, m] = pecah(ym);
+  return `${(pendek ? BULAN_PENDEK : BULAN)[m - 1]} ${y}`;
+}
+export function labelTanggal(t: string, tahun = true) {
+  const [y, m, d] = pecah(t);
+  return `${d} ${BULAN_PENDEK[m - 1]}${tahun ? ` ${y}` : ""}`;
+}
+/** 0 = Senin … 6 = Minggu */
+export function hariKe(t: string) {
+  const [y, m, d] = pecah(t);
+  return (new Date(y, m - 1, d).getDay() + 6) % 7;
+}
+export function tanggalValid(t: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return false;
+  const [y, m, d] = pecah(t);
+  if (y < 2000 || y > 2100 || m < 1 || m > 12) return false;
+  return d >= 1 && d <= new Date(y, m, 0).getDate();
+}
+export const bulanValid = (ym: string) => /^\d{4}-\d{2}$/.test(ym) && tanggalValid(`${ym}-01`);
+
+/* ── validasi input (uraikanAngka, cekKode, cekTeks di versi C) ─────────── */
+export type HasilAngka = { ok: true; nilai: number } | { ok: false; pesan: string };
+export function uraikanAngka(teks: string, opsi: { bolehNol?: boolean; wajib?: boolean } = {}): HasilAngka {
+  const { bolehNol = true } = opsi;
+  const s = teks.trim();
+  if (!s) return { ok: false, pesan: "Wajib diisi" };
+  if (/^-\s*\d/.test(s)) return { ok: false, pesan: "Tidak boleh negatif" };
+  if (!/^\d+$/.test(s)) return { ok: false, pesan: "Tulis angka bulat tanpa titik atau huruf, misalnya 12500" };
+  const n = Number(s);
+  if (!Number.isSafeInteger(n) || n > 1_000_000_000) return { ok: false, pesan: "Angka terlalu besar" };
+  if (!bolehNol && n === 0) return { ok: false, pesan: "Harus lebih dari 0" };
+  return { ok: true, nilai: n };
+}
+export function cekKode(kode: string): string | null {
+  const s = kode.trim();
+  if (!s) return "Kode wajib diisi";
+  if (/\s/.test(s)) return "Kode tidak boleh berspasi";
+  if (s.length > 10) return "Maksimal 10 karakter";
+  if (!/^[A-Za-z0-9_-]+$/.test(s)) return "Hanya huruf, angka, - dan _";
+  return null;
+}
+export function cekTeks(t: string, maks = 40): string | null {
+  const s = t.trim();
+  if (!s) return "Wajib diisi";
+  if (s.length > maks) return `Maksimal ${maks} karakter`;
+  if (/[\t\n]/.test(t)) return "Tidak boleh berisi TAB atau baris baru";
+  return null;
+}
+
+/* ── stok ───────────────────────────────────────────────────────────────── */
+export type StatusStok = "aman" | "menipis" | "habis";
+export const statusStok = (b: Barang): StatusStok => (b.stok <= 0 ? "habis" : b.stok <= b.stokMin ? "menipis" : "aman");
+export const LABEL_STOK: Record<StatusStok, string> = { aman: "Aman", menipis: "Menipis", habis: "Habis" };
+export const perluBeli = (b: Barang) => b.stok <= b.stokMin;
+export const saranJumlahBeli = (b: Barang) => Math.max(1, b.stokMin * 2 - b.stok);
+export const urutKode = (a: Barang, b: Barang) => (a.kode < b.kode ? -1 : a.kode > b.kode ? 1 : 0);
+
+/** Pencarian biner berdasarkan kode: daftar barang selalu urut menurut kode. */
+export function cariBiner(barang: Barang[], kode: string) {
+  const k = kode.trim().toUpperCase();
+  let lo = 0;
+  let hi = barang.length - 1;
+  let langkah = 0;
+  while (lo <= hi) {
+    langkah++;
+    const mid = (lo + hi) >> 1;
+    const c = barang[mid].kode;
+    if (c === k) return { indeks: mid, langkah };
+    if (c < k) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return { indeks: -1, langkah };
+}
+
+/* ── anggaran ───────────────────────────────────────────────────────────── */
+export type LevelAnggaran = "aman" | "waspada" | "lewat";
+export function statusAnggaran(total: number, anggaran: number) {
+  const rasio = anggaran > 0 ? total / anggaran : 0;
+  const level: LevelAnggaran = anggaran > 0 && total > anggaran ? "lewat" : rasio >= 0.9 ? "waspada" : "aman";
+  return { rasio, level, sisa: anggaran - total };
+}
+export function pesanAnggaran(total: number, anggaran: number): [string, string] {
+  const s = statusAnggaran(total, anggaran);
+  if (anggaran <= 0) return ["Anggaran belum diatur", "Atur nominal anggaran bulanan supaya DormWise bisa memberi peringatan."];
+  if (s.level === "lewat") return ["Anggaran terlampaui!", `Pengeluaran melebihi anggaran sebesar ${rupiah(-s.sisa)}. Tahan dulu belanja yang tidak mendesak.`];
+  if (s.level === "waspada") return ["Peringatan: hampir habis", `Pengeluaran sudah mencapai ${persen(s.rasio)} dari anggaran. Sisa ${rupiah(s.sisa)}.`];
+  return ["Masih aman", `Baru terpakai ${persen(s.rasio)} dari anggaran. Sisa ${rupiah(s.sisa)} untuk bulan ini.`];
+}
+
+/* ── statistik ──────────────────────────────────────────────────────────── */
+export const trxBulan = (trx: Transaksi[], ym: string) => trx.filter((t) => t.tanggal.startsWith(ym));
+export const totalDari = (l: Transaksi[]) => l.reduce((s, t) => s + t.total, 0);
+export function perBulan(trx: Transaksi[], tahun: number) {
+  const total = Array<number>(12).fill(0);
+  const jumlah = Array<number>(12).fill(0);
+  for (const t of trx) {
+    if (!t.tanggal.startsWith(`${tahun}-`)) continue;
+    const i = Number(t.tanggal.slice(5, 7)) - 1;
+    total[i] += t.total;
+    jumlah[i] += 1;
+  }
+  return { total, jumlah };
+}
+export function perHari(trx: Transaksi[], ym: string) {
+  const a = Array<number>(jumlahHari(ym)).fill(0);
+  for (const t of trxBulan(trx, ym)) a[Number(t.tanggal.slice(8, 10)) - 1] += t.total;
+  return a;
+}
+export function perKategori(l: Transaksi[]) {
+  const m = new Map<string, number>();
+  for (const t of l) m.set(t.kategori, (m.get(t.kategori) ?? 0) + t.total);
+  return [...m.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+}
+export function barangFavorit(l: Transaksi[], n = 5) {
+  const m = new Map<string, { kode: string; nama: string; kategori: string; kali: number; jumlah: number; total: number }>();
+  for (const t of l) {
+    if (!t.kode) continue;
+    const x = m.get(t.kode) ?? { kode: t.kode, nama: t.nama, kategori: t.kategori, kali: 0, jumlah: 0, total: 0 };
+    x.kali += 1;
+    x.jumlah += t.jumlah;
+    x.total += t.total;
+    m.set(t.kode, x);
+  }
+  return [...m.values()].sort((a, b) => b.kali - a.kali || b.jumlah - a.jumlah).slice(0, n);
+}
+/** Hari yang sudah berjalan di bulan itu (untuk rata-rata per hari). */
+export function hariBerjalan(ym: string) {
+  const kini = bulanIni();
+  if (ym > kini) return 0;
+  if (ym < kini) return jumlahHari(ym);
+  return Number(hariIni().slice(8, 10));
+}
+
+/* ── file: katalog TSV ──────────────────────────────────────────────────── */
+export interface BarangMasuk { kode: string; nama: string; kategori: string; harga: number; stok?: number; stokMin?: number }
+export interface BarisSalah { baris: number; isi: string; alasan: string }
+export function bacaKatalogTSV(teks: string) {
+  const valid: BarangMasuk[] = [];
+  const salah: BarisSalah[] = [];
+  const dilihat = new Set<string>();
+  teks.replace(/^﻿/, "").split(/\r?\n/).forEach((mentah, i) => {
+    const baris = i + 1;
+    const isi = mentah.replace(/\s+$/, "");
+    if (!isi.trim() || isi.trimStart().startsWith("#")) return;
+    const kol = isi.split("\t").map((s) => s.trim());
+    if (kol[0].toLowerCase() === "kode") return;
+    const tolak = (alasan: string) => { salah.push({ baris, isi: isi.replace(/\t/g, " → ").slice(0, 90), alasan }); };
+    if (kol.length < 2 && isi.includes(",")) return tolak("Dipisah koma, seharusnya dipisah TAB");
+    if (kol.length < 4) return tolak("Kolom kurang: wajib kode, nama, kategori, harga");
+    const [kode, nama, kategori, hargaT, stokT, minT] = kol;
+    const eKode = cekKode(kode);
+    if (eKode) return tolak(`Kode: ${eKode}`);
+    const K = kode.toUpperCase();
+    if (dilihat.has(K)) return tolak(`Kode ${K} muncul dua kali`);
+    const eNama = cekTeks(nama);
+    if (eNama) return tolak(`Nama: ${eNama}`);
+    const eKat = cekTeks(kategori, 20);
+    if (eKat) return tolak(`Kategori: ${eKat}`);
+    const h = uraikanAngka(hargaT, { bolehNol: false });
+    if (!h.ok) return tolak(`Harga: ${h.pesan}`);
+    let stok: number | undefined;
+    let stokMin: number | undefined;
+    if (stokT !== undefined && stokT !== "") {
+      const s = uraikanAngka(stokT);
+      if (!s.ok) return tolak(`Stok: ${s.pesan}`);
+      stok = s.nilai;
+    }
+    if (minT !== undefined && minT !== "") {
+      const s = uraikanAngka(minT);
+      if (!s.ok) return tolak(`Stok minimum: ${s.pesan}`);
+      stokMin = s.nilai;
+    }
+    dilihat.add(K);
+    valid.push({ kode: K, nama, kategori, harga: h.nilai, stok, stokMin });
+  });
+  return { valid, salah };
+}
+
+export function gabungKatalog(lama: Barang[], baru: BarangMasuk[], mode: "gabung" | "ganti") {
+  const perubahanHarga: { nama: string; dari: number; ke: number }[] = [];
+  if (mode === "ganti") {
+    const barang = baru.map((b) => ({ ...b, stok: b.stok ?? 0, stokMin: b.stokMin ?? 1 })).sort(urutKode);
+    return { barang, ditambah: barang.length, diperbarui: 0, perubahanHarga };
+  }
+  const peta = new Map(lama.map((b) => [b.kode, { ...b }]));
+  let ditambah = 0;
+  let diperbarui = 0;
+  for (const b of baru) {
+    const ada = peta.get(b.kode);
+    if (ada) {
+      if (ada.harga !== b.harga) perubahanHarga.push({ nama: b.nama, dari: ada.harga, ke: b.harga });
+      ada.nama = b.nama;
+      ada.kategori = b.kategori;
+      ada.harga = b.harga;
+      if (b.stokMin !== undefined) ada.stokMin = b.stokMin;
+      diperbarui++;
+    } else {
+      peta.set(b.kode, { ...b, stok: b.stok ?? 0, stokMin: b.stokMin ?? 1 });
+      ditambah++;
+    }
+  }
+  return { barang: [...peta.values()].sort(urutKode), ditambah, diperbarui, perubahanHarga };
+}
+
+export const keTSV = (barang: Barang[]) =>
+  ["kode\tnama\tkategori\tharga\tstok\tstok_min", ...barang.map((b) => [b.kode, b.nama, b.kategori, b.harga, b.stok, b.stokMin].join("\t"))].join("\n") + "\n";
+
+export function keCSV(trx: Transaksi[]) {
+  const esc = (v: string | number) => (/[",;\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const rows: (string | number)[][] = [
+    ["tanggal", "kode", "nama", "kategori", "jumlah", "harga_satuan", "total", "keterangan"],
+    ...trx.map((t) => [t.tanggal, t.kode, t.nama, t.kategori, t.jumlah, t.hargaSatuan, t.total, t.keterangan]),
+  ];
+  return rows.map((r) => r.map(esc).join(",")).join("\n") + "\n";
+}
+
+export function unduh(namaFile: string, isi: string, tipe: string) {
+  try {
+    const url = URL.createObjectURL(new Blob([isi], { type: tipe }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = namaFile;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* ── cadangan / penyimpanan ─────────────────────────────────────────────── */
+export const PENGATURAN_AWAL: Pengaturan = { anggaran: 900000, bulanAktif: bulanIni(), nama: "Anak Kos", tema: "light", palet: "pastel" };
+
+export function validasiCadangan(x: unknown): DataDormWise | null {
+  if (!x || typeof x !== "object") return null;
+  const d = x as Record<string, unknown>;
+  if (!Array.isArray(d.barang) || !Array.isArray(d.transaksi) || !Array.isArray(d.belanja) || !d.pengaturan || typeof d.pengaturan !== "object") return null;
+  const nonNeg = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+  const str = (v: unknown): v is string => typeof v === "string";
+  const barang: Barang[] = (d.barang as Record<string, unknown>[])
+    .filter((b) => b && str(b.kode) && !cekKode(b.kode) && str(b.nama) && str(b.kategori) && nonNeg(b.harga) && nonNeg(b.stok) && nonNeg(b.stokMin))
+    .map((b) => ({ kode: (b.kode as string).toUpperCase(), nama: b.nama as string, kategori: b.kategori as string, harga: b.harga as number, stok: b.stok as number, stokMin: b.stokMin as number }));
+  const kodeUnik = new Set<string>();
+  const barangUnik = barang.filter((b) => (kodeUnik.has(b.kode) ? false : (kodeUnik.add(b.kode), true))).sort(urutKode);
+  const transaksi: Transaksi[] = (d.transaksi as Record<string, unknown>[])
+    .filter((t) => t && str(t.id) && str(t.tanggal) && tanggalValid(t.tanggal) && str(t.nama) && str(t.kategori) && nonNeg(t.jumlah) && nonNeg(t.hargaSatuan) && nonNeg(t.total))
+    .map((t) => ({
+      id: t.id as string, tanggal: t.tanggal as string, kode: str(t.kode) ? t.kode : "", nama: t.nama as string, kategori: t.kategori as string,
+      jumlah: t.jumlah as number, hargaSatuan: t.hargaSatuan as number, total: t.total as number, keterangan: str(t.keterangan) ? t.keterangan : "",
+    }));
+  const belanja: ItemBelanja[] = (d.belanja as Record<string, unknown>[])
+    .filter((i) => i && str(i.kode) && kodeUnik.has(i.kode) && nonNeg(i.jumlah) && (i.jumlah as number) > 0)
+    .map((i) => ({ kode: i.kode as string, jumlah: i.jumlah as number, catatan: str(i.catatan) ? i.catatan : "" }));
+  const p = d.pengaturan as Record<string, unknown>;
+  const pengaturan: Pengaturan = {
+    anggaran: nonNeg(p.anggaran) ? p.anggaran : PENGATURAN_AWAL.anggaran,
+    bulanAktif: str(p.bulanAktif) && bulanValid(p.bulanAktif) ? p.bulanAktif : bulanIni(),
+    nama: str(p.nama) && p.nama.trim() ? p.nama.slice(0, 24) : PENGATURAN_AWAL.nama,
+    tema: p.tema === "dark" ? "dark" : "light",
+    palet: p.palet === "mono" || p.palet === "ocean" || p.palet === "sage" ? p.palet : "pastel",
+  };
+  return { versi: 1, barang: barangUnik, transaksi, belanja, pengaturan };
+}
+
+/* ── data contoh ────────────────────────────────────────────────────────── */
+export const CONTOH_TSV: Record<string, { label: string; isi: string }> = {
+  warung: {
+    label: "Katalog warung kos",
+    isi: `kode	nama	kategori	harga	stok	stok_min
+MIE01	Indomie Goreng	Makanan	3500	10	5
+BRS01	Beras 5 kg	Makanan	72000	1	1
+TLR01	Telur Ayam 1 kg	Makanan	29000	0	1
+GLN01	Air Galon Isi Ulang	Minuman	7000	1	1
+KOP01	Kopi Sachet	Minuman	1500	12	4
+SBN01	Sabun Mandi	Kebersihan	4500	2	1
+SHP01	Shampo Sachet	Kebersihan	1000	6	3
+PGG01	Pasta Gigi	Kebersihan	12000	1	1
+DTJ01	Deterjen 800 g	Kebersihan	18000	1	1
+MNY01	Minyak Goreng 1 L	Makanan	17000	1	1
+TSU01	Tisu Gulung	Kebersihan	5000	3	2
+`,
+  },
+  minimarket: {
+    label: "Katalog minimarket",
+    isi: `kode	nama	kategori	harga
+# Harga minimarket - tanpa kolom stok, jadi stok lama tetap dipakai
+MIE01	Indomie Goreng	Makanan	3800
+BRS01	Beras Premium 5 kg	Makanan	78500
+TLR01	Telur Ayam 1 kg	Makanan	31000
+KOP01	Kopi Sachet	Minuman	1700
+SBN01	Sabun Mandi	Kebersihan	4900
+PGG01	Pasta Gigi	Kebersihan	13500
+ROT01	Roti Tawar	Makanan	16000
+SUS01	Susu UHT 1 L	Minuman	19500
+GUL01	Gula Pasir 1 kg	Makanan	18000
+`,
+  },
+  salah: {
+    label: "Contoh data salah",
+    isi: `kode	nama	kategori	harga	stok	stok_min
+# File ini sengaja berisi kesalahan untuk demo fitur validasi
+MIE01	Indomie Goreng	Makanan	3500	10	5
+MIE01	Indomie Soto	Makanan	3500	5	2
+BRS01	Beras 5 kg	Makanan	-72000	1	1
+TLR01		Makanan	29000	0	1
+KOP01	Kopi Sachet	Minuman	seribu	5	2
+SBN01	Sabun Mandi	Kebersihan	4500	-3	1
+SHP 01	Shampo Sachet	Kebersihan	1000	6	3
+PGG01,Pasta Gigi,Kebersihan,12000
+DTJ01	Deterjen
+GLN01	Air Galon Isi Ulang	Minuman	0	1	1
+TSU01	Tisu Gulung	Kebersihan	5000	3	2
+`,
+  },
+};
+
+function prng(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+}
+
+/** Data contoh: katalog warung kos + 12 bulan transaksi yang masuk akal. */
+export function buatDataContoh(hari = hariIni()): DataDormWise {
+  const r = prng(20260);
+  const katalog = bacaKatalogTSV(CONTOH_TSV.warung.isi).valid.map((b) => ({ ...b, stok: b.stok ?? 0, stokMin: b.stokMin ?? 1 })).sort(urutKode);
+  const cari = (k: string) => katalog.find((b) => b.kode === k)!;
+  const trx: Transaksi[] = [];
+  let n = 0;
+  const ymAkhir = hari.slice(0, 7);
+  const tambah = (tanggal: string, kode: string, nama: string, kategori: string, jumlah: number, harga: number, ket = "") =>
+    trx.push({ id: `c${++n}`, tanggal, kode, nama, kategori, jumlah, hargaSatuan: harga, total: jumlah * harga, keterangan: ket });
+  const beli = (tgl: string, kode: string, jumlah: number) => {
+    const b = cari(kode);
+    tambah(tgl, kode, b.nama, b.kategori, jumlah, b.harga);
+  };
+  const MAKAN = ["Nasi padang", "Ayam geprek", "Bakso", "Mie ayam", "Nasi goreng", "Warteg", "Soto ayam", "Pecel lele"];
+  for (let k = 11; k >= 0; k--) {
+    const ym = geserBulan(ymAkhir, -k);
+    const maks = ym === ymAkhir ? Number(hari.slice(8, 10)) : jumlahHari(ym);
+    const ada = (d: number) => d <= maks;
+    const tgl = (d: number) => `${ym}-${pad(d)}`;
+    const faktor = 0.8 + r() * 0.45;
+    if (ada(1)) tambah(tgl(1), "", "Token listrik", "Listrik & Air", 1, 100000);
+    if (ada(2)) beli(tgl(2), "BRS01", 1);
+    for (const d of [3, 10, 17, 24]) if (ada(d)) beli(tgl(d), "GLN01", 1);
+    for (const d of [4, 14, 25]) if (ada(d)) beli(tgl(d), "MIE01", 5);
+    for (const d of [5, 19]) if (ada(d)) beli(tgl(d), "TLR01", 1);
+    for (const d of [6, 20]) if (ada(d)) beli(tgl(d), "KOP01", 10);
+    if (ada(8)) { beli(tgl(8), "SBN01", 2); beli(tgl(8), "SHP01", 6); }
+    if (ada(9)) beli(tgl(9), "MNY01", 1);
+    if (ada(12)) beli(tgl(12), "DTJ01", 1);
+    if (ada(15)) beli(tgl(15), "PGG01", 1);
+    if (ada(21)) beli(tgl(21), "TSU01", 2);
+    if (ada(7)) tambah(tgl(7), "", "Paket data", "Pulsa & Internet", 1, r() < 0.5 ? 50000 : 75000);
+    for (const d of [11, 26]) if (ada(d)) tambah(tgl(d), "", "Laundry kiloan", "Laundry", 1, 25000);
+    const kaliMakan = Math.round(8 * faktor + r() * 5);
+    for (let i = 0; i < kaliMakan; i++) {
+      const d = 1 + Math.floor(r() * 28);
+      if (ada(d)) tambah(tgl(d), "", MAKAN[Math.floor(r() * MAKAN.length)], "Makan", 1, 12000 + Math.floor(r() * 9) * 1000);
+    }
+    const kaliOjek = 3 + Math.floor(r() * 4 * faktor);
+    for (let i = 0; i < kaliOjek; i++) {
+      const d = 1 + Math.floor(r() * 28);
+      if (ada(d)) tambah(tgl(d), "", "Ojek online", "Transportasi", 1, 8000 + Math.floor(r() * 12) * 1000, "Ke kampus");
+    }
+    if (k % 3 === 1 && ada(16)) tambah(tgl(16), "", "Fotokopi & print tugas", "Kuliah", 1, 15000 + Math.floor(r() * 5) * 5000);
+  }
+  trx.sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  return {
+    versi: 1,
+    barang: katalog,
+    transaksi: trx,
+    belanja: [{ kode: "TLR01", jumlah: 1, catatan: "Untuk sarapan" }],
+    pengaturan: { ...PENGATURAN_AWAL, bulanAktif: ymAkhir },
+  };
+}

@@ -1,2 +1,50 @@
-# proyek-baru
-Project baru
+# DormWise Web
+
+Versi web dari **DormWise**, aplikasi konsol C untuk **manajemen keuangan bulanan anak kos**: mencatat pengeluaran, memantau anggaran, mengelola stok kebutuhan, dan membuat laporan statistik.
+
+Dibuat dengan React, TypeScript, Tailwind CSS v4, dan Motion. Struktur folder mengikuti shadcn (`src/components/ui`). Tampilannya diadaptasi dari dashboard gratis "Corbel" karya Code and Chill.
+
+## Menjalankan
+
+```bash
+npm install
+npm run dev      # buka http://localhost:5173
+npm run build    # hasil produksi di folder dist/
+```
+
+Butuh Node.js 20 atau lebih baru.
+
+## Halaman
+
+| Halaman | Isi | Menu di versi C |
+|---------|-----|-----------------|
+| Ringkasan | Angka utama, gauge pemakaian anggaran, grafik per bulan, kalender harian, donat kategori, barang terfavorit, statistik | 6, 7 |
+| Pengeluaran | Riwayat per bulan atau semua bulan, filter kategori, pencarian, hapus transaksi, ekspor CSV | 3, 5 |
+| Stok | Tambah, ubah, hapus, cari (biner per kode, linear per kata kunci), urutkan, catat pemakaian, muat katalog TSV, ekspor TSV | 2, 4, 8 |
+| Belanja | Daftar belanja dengan perkiraan biaya vs sisa anggaran, isi otomatis dari stok menipis, beli dari daftar | 10 |
+| Pengaturan | Anggaran bulanan, bulan aktif, nama, tema terang/gelap, 4 palet warna, cadangan data | 1, 9 |
+
+## Fitur dari versi C yang dipertahankan
+
+- **Peringatan anggaran**: kuning saat pengeluaran mencapai 90%, merah saat melewati 100%, plus pratinjau persentase sebelum transaksi disimpan.
+- **Peringatan stok minimum**: status Menipis/Habis, saran jumlah beli, dan perkiraan biaya.
+- **Validasi input**: kode duplikat, angka negatif, input kosong, format salah (`seribu`, `12.500`, kode berspasi, file dipisah koma).
+- **Muat katalog TSV**: baris yang salah dilewati beserta alasannya, lalu pilih *Gabungkan* atau *Ganti semua*. Contoh file (warung kos, minimarket, data salah) sudah tersedia di aplikasi.
+- **Pencarian biner** berdasarkan kode (katalog selalu urut menurut kode), dan pencarian linear berdasarkan kata kunci.
+
+## Penyimpanan data
+
+Data disimpan otomatis di `localStorage` browser dan tidak dikirim ke server mana pun. Gunakan **Pengaturan → Ekspor cadangan** untuk menyimpan file `.json`, dan **Pulihkan dari cadangan** untuk memuatnya lagi.
+
+Saat pertama dibuka, aplikasi berisi data contoh 12 bulan supaya grafik langsung terisi. Hapus lewat **Pengaturan → Hapus semua data**.
+
+## Struktur
+
+```
+src/
+├── lib/dormwise.ts                  ← logika inti: validasi, statistik, TSV, data contoh
+├── hooks/use-dormwise.ts            ← state + simpan otomatis
+└── components/ui/
+    ├── dormwise-dashboard.tsx       ← kerangka aplikasi (navigasi, dok, notifikasi)
+    └── dormwise/                    ← halaman-halaman dan komponen kecil
+```

@@ -1,0 +1,309 @@
+"use client";
+/**
+ * DormWise: manajemen keuangan bulanan anak kos (versi web dari dormwise.c).
+ * Tampilan diadaptasi dari dashboard "Corbel" karya Code and Chill (komponen gratis).
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import {
+  Bell,
+  Check,
+  House,
+  LayoutGrid,
+  Moon,
+  Package,
+  Plus,
+  ReceiptText,
+  Settings,
+  ShoppingBasket,
+  Sun,
+  TriangleAlert,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { useDormWise } from "@/hooks/use-dormwise";
+import {
+  inisial,
+  labelBulan,
+  perluBeli,
+  persen,
+  rupiah,
+  saranJumlahBeli,
+  statusAnggaran,
+  totalDari,
+  trxBulan,
+  type Palet,
+  type Tema,
+} from "@/lib/dormwise";
+import { STYLE } from "./dormwise/styles";
+import { Count, EXPO, CALM, PillTabs, RiseTitle } from "./dormwise/primitives";
+import { DashboardView } from "./dormwise/dashboard-view";
+import { ExpensesView } from "./dormwise/expenses-view";
+import { ExpenseSheet } from "./dormwise/expense-sheet";
+import { StockView } from "./dormwise/stock-view";
+import { ShoppingView } from "./dormwise/shopping-view";
+import { SettingsView } from "./dormwise/settings-view";
+import type { CatatAwal, ToastTone, View } from "./dormwise/types";
+
+export interface DormWiseDashboardProps {
+  className?: string;
+}
+
+const PAGES: Record<View, { label: string; title: string; icon: LucideIcon }> = {
+  ringkasan: { label: "Ringkasan", title: "Ringkasan", icon: LayoutGrid },
+  pengeluaran: { label: "Pengeluaran", title: "Pengeluaran", icon: ReceiptText },
+  stok: { label: "Stok", title: "Stok barang", icon: Package },
+  belanja: { label: "Belanja", title: "Daftar belanja", icon: ShoppingBasket },
+  pengaturan: { label: "Pengaturan", title: "Pengaturan", icon: Settings },
+};
+const ORDER: View[] = ["ringkasan", "pengeluaran", "stok", "belanja", "pengaturan"];
+
+export default function DormWiseDashboard({ className = "" }: DormWiseDashboardProps) {
+  const { data, gagalSimpan, aksi } = useDormWise();
+  const p = data.pengaturan;
+  const reduce = useReducedMotion();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const [view, setView] = useState<View>("ringkasan");
+  const [catat, setCatat] = useState<CatatAwal | null>(null);
+  const [bell, setBell] = useState(false);
+  const [toasts, setToasts] = useState<{ id: number; text: string; tone: ToastTone }[]>([]);
+
+  const toast = useCallback((text: string, tone: ToastTone = "ok") => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t.slice(-2), { id, text, tone }]);
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === "warn" ? 4200 : 3000);
+  }, []);
+
+  const go = useCallback((v: View) => {
+    setView(v);
+    setBell(false);
+    mainRef.current?.scrollTo({ top: 0 });
+    if (window.matchMedia("(max-width: 1023.98px)").matches) {
+      const top = rootRef.current?.getBoundingClientRect().top ?? 0;
+      if (top < 0) window.scrollBy({ top, behavior: reduce ? "auto" : "smooth" });
+    }
+  }, [reduce]);
+
+  /* latar body & theme-color mengikuti tema, supaya tepi layar HP ikut berubah */
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const bg = getComputedStyle(el).getPropertyValue("--dw-bg").trim();
+    if (!bg) return;
+    document.body.style.background = bg;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
+  }, [p.tema, p.palet]);
+
+  const setTema = (next: Tema, btn?: HTMLElement | null) => {
+    if (next === p.tema) return;
+    const flip = () => { if (rootRef.current) rootRef.current.dataset.theme = next; aksi.aturPengaturan({ tema: next }); };
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
+    if (!doc.startViewTransition || reduce || !btn) { flip(); return; }
+    const r = btn.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const end = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    doc.startViewTransition(flip).ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
+        { duration: 620, easing: "cubic-bezier(.65,0,.35,1)", pseudoElement: "::view-transition-new(root)" },
+      );
+    }).catch(() => { /* animasi hanya hiasan */ });
+  };
+  const setPalet = (palet: Palet) => aksi.aturPengaturan({ palet });
+
+  /* tutup panel notifikasi dengan Esc atau klik di luar */
+  useEffect(() => {
+    if (!bell) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setBell(false); };
+    const onDown = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest("[data-dw-bell]")) setBell(false); };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onDown); };
+  }, [bell]);
+
+  /* menu 7: cek peringatan */
+  const ym = p.bulanAktif;
+  const st = statusAnggaran(totalDari(trxBulan(data.transaksi, ym)), p.anggaran);
+  const perlu = data.barang.filter(perluBeli);
+  const notices: { id: string; icon: LucideIcon; text: string; sub: string; to: View; tone: "warn" | "bad" }[] = [
+    ...(p.anggaran <= 0
+      ? [{ id: "ang", icon: Wallet, text: "Anggaran belum diatur", sub: "Atur nominalnya di Pengaturan", to: "pengaturan" as View, tone: "warn" as const }]
+      : st.level !== "aman"
+        ? [{
+          id: "ang", icon: TriangleAlert,
+          text: st.level === "lewat" ? `Anggaran ${labelBulan(ym)} terlampaui ${rupiah(-st.sisa)}` : `Pengeluaran sudah ${persen(st.rasio)} dari anggaran`,
+          sub: st.level === "lewat" ? "Tahan belanja yang tidak mendesak" : `Sisa ${rupiah(st.sisa)}`, to: "ringkasan" as View, tone: (st.level === "lewat" ? "bad" : "warn") as "warn" | "bad",
+        }]
+        : []),
+    ...perlu.map((b) => ({
+      id: b.kode, icon: Package, to: "stok" as View, tone: (b.stok <= 0 ? "bad" : "warn") as "warn" | "bad",
+      text: b.stok <= 0 ? `${b.nama} habis` : `${b.nama} tinggal ${b.stok}`,
+      sub: `Segera beli kembali · saran ${saranJumlahBeli(b)} (±${rupiah(saranJumlahBeli(b) * b.harga)})`,
+    })),
+  ];
+
+  const tabItems = ORDER.map((id) => ({
+    id,
+    label: PAGES[id].label,
+    count: id === "stok" ? perlu.length : id === "belanja" ? data.belanja.length : undefined,
+    warn: id === "stok" && perlu.length > 0,
+  }));
+  const pillBg = st.level === "lewat" ? "bg-[var(--dw-coral)]" : st.level === "waspada" ? "bg-[var(--dw-lemon)]" : "bg-[var(--dw-mint)]";
+
+  const dockBtns: { id: string; label: string; icon: LucideIcon; onClick: (el: HTMLButtonElement) => void; current?: boolean; expanded?: boolean; bell?: boolean; className?: string; badge?: number }[] = [
+    ...ORDER.map((v) => ({ id: v, label: PAGES[v].label, icon: PAGES[v].icon, onClick: () => go(v), current: view === v, className: "lg:hidden", badge: v === "stok" ? perlu.length : undefined })),
+    { id: "catat", label: "Catat pengeluaran", icon: Plus, onClick: () => { setBell(false); setCatat({ mode: "lain" }); }, className: "max-lg:hidden" },
+    { id: "pengaturan-d", label: "Pengaturan", icon: Settings, onClick: () => go("pengaturan"), current: view === "pengaturan", className: "max-lg:hidden" },
+    { id: "bell", label: "Peringatan", icon: Bell, onClick: () => setBell((b) => !b), expanded: bell, bell: true },
+    { id: "tema", label: p.tema === "dark" ? "Ganti ke tema terang" : "Ganti ke tema gelap", icon: p.tema === "dark" ? Sun : Moon, onClick: (el) => setTema(p.tema === "dark" ? "light" : "dark", el) },
+  ];
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div ref={rootRef} data-theme={p.tema} data-palette={p.palet} className={`dw relative isolate w-full min-w-0 overflow-x-clip lg:h-[100dvh] lg:overflow-hidden ${className}`}>
+        <style>{STYLE}</style>
+        <div className="dw-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden lg:absolute" aria-hidden="true"><i /><i /><i /></div>
+
+        <div className="relative mx-auto flex w-full max-w-[100rem] flex-col lg:h-full">
+          {/* dok: pil gelap di tepi kiri (lg+), bilah di bawah untuk HP */}
+          <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:absolute lg:inset-x-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center">
+            <motion.nav
+              aria-label="Navigasi dan alat"
+              data-dw-bell=""
+              className="relative flex gap-1 rounded-full bg-[var(--dw-dock)] p-1.5 text-[var(--dw-on-dock)] shadow-[0_20px_40px_-18px_rgba(10,20,30,.5)] max-[380px]:gap-0 lg:flex-col lg:p-2 [.dw[data-theme=dark]_&]:shadow-[inset_0_0_0_1px_var(--dw-line),0_20px_40px_-18px_rgba(0,0,0,.6)] [.dw[data-theme=dark]_&]:backdrop-blur-[18px]"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.7, ease: EXPO, delay: 0.1 }}
+            >
+              {dockBtns.map((b) => (
+                <div key={b.id} className="contents">
+                  {b.id === "bell" && <span className="mx-1 my-2.5 w-px bg-white/15 max-[380px]:mx-0.5 lg:mx-2.5 lg:my-1 lg:h-px lg:w-auto" aria-hidden="true" />}
+                  <button
+                    type="button"
+                    onClick={(e) => b.onClick(e.currentTarget)}
+                    aria-label={b.bell && notices.length ? `${b.label}, ${notices.length} peringatan` : b.badge ? `${b.label}, ${b.badge} perlu dibeli` : b.label}
+                    aria-current={b.current ? "page" : undefined}
+                    aria-expanded={b.bell ? b.expanded : undefined}
+                    aria-haspopup={b.bell ? "dialog" : undefined}
+                    className={`dw-dock-btn max-[380px]:h-[42px] max-[380px]:w-[42px] ${b.className ?? ""}`}
+                  >
+                    <motion.span key={b.id === "tema" ? p.tema : b.id} className="inline-flex" initial={b.id === "tema" ? { opacity: 0, scale: 0.8 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.45, ease: CALM }}>
+                      <b.icon size={18} aria-hidden="true" />
+                    </motion.span>
+                    {b.badge ? <span className="absolute right-px top-0.5 h-[18px] min-w-[18px] rounded-full bg-[var(--dw-coral)] px-[5px] text-center text-[11px] font-bold leading-[18px] text-[#14202a]">{b.badge}</span> : null}
+                    {b.bell && notices.length > 0 && <span className="absolute right-[11px] top-[10px] h-2 w-2 rounded-full bg-[var(--dw-coral)] shadow-[0_0_0_2px_var(--dw-dock)]" aria-hidden="true" />}
+                    <span className="dw-tipr">{b.id === "tema" ? "Tema" : b.label}</span>
+                  </button>
+                </div>
+              ))}
+
+              <AnimatePresence>
+                {bell && (
+                  <div className="absolute bottom-[calc(100%+10px)] left-1/2 w-[min(380px,calc(100vw-24px))] -translate-x-1/2 lg:bottom-auto lg:left-[calc(100%+14px)] lg:top-1/2 lg:translate-x-0 lg:-translate-y-1/2">
+                    <motion.div role="dialog" aria-label="Peringatan" className="dw-float overflow-hidden rounded-[22px] text-[var(--dw-text)]"
+                      initial={{ opacity: 0, scale: 0.95, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 4, transition: { duration: 0.15 } }} transition={{ duration: 0.35, ease: CALM }}>
+                      <div className="flex items-center justify-between border-b border-[var(--dw-line)] px-4 py-3.5">
+                        <b className="text-sm font-bold">Peringatan</b>
+                        <span className="dw-faint text-[12.5px]">{notices.length ? `${notices.length} perlu perhatian` : "semua aman"}</span>
+                      </div>
+                      {notices.length ? (
+                        <ul className="dw-scroll m-0 max-h-[min(420px,60vh)] list-none overflow-y-auto p-0">
+                          {notices.map((n, i) => (
+                            <motion.li key={n.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.04, duration: 0.4 }}>
+                              <button type="button" onClick={() => go(n.to)} className="flex w-full gap-[11px] border-b border-[var(--dw-line)] px-4 py-3 text-left transition-colors hover:bg-[var(--dw-well)]">
+                                <span className="grid h-8 w-8 flex-none place-items-center rounded-full" style={{ background: n.tone === "bad" ? "var(--dw-down-soft)" : "var(--dw-warn-soft)", color: n.tone === "bad" ? "var(--dw-down)" : "var(--dw-warn)" }}>
+                                  <n.icon size={16} aria-hidden="true" />
+                                </span>
+                                <span className="min-w-0"><p className="text-[13.5px] font-semibold">{n.text}</p><small className="dw-faint text-xs">{n.sub}</small></span>
+                              </button>
+                            </motion.li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="dw-muted px-4 py-6 text-center text-[13.5px]">Anggaran masih aman dan semua stok di atas minimum.</p>
+                      )}
+                    </motion.div>
+                  </div>
+                )}
+              </AnimatePresence>
+            </motion.nav>
+          </div>
+
+          {/* bilah atas */}
+          <motion.header
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 px-4 pb-3 pt-4 sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-5 lg:pb-5 lg:pl-[104px] lg:pr-7 lg:pt-[22px]"
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: EXPO }}
+          >
+            <button type="button" onClick={() => go("ringkasan")} className="inline-flex min-w-0 items-center gap-2.5 rounded-[14px] text-left" aria-label="DormWise: ringkasan">
+              <span className="grid h-10 w-10 flex-none place-items-center rounded-[13px] bg-[var(--dw-pill)] text-[var(--dw-on-pill)]"><House size={20} aria-hidden="true" /></span>
+              <span className="grid min-w-0 leading-[1.2]">
+                <b className="truncate text-[17px] font-bold tracking-[-0.02em] max-md:text-[15px]">DormWise</b>
+                <small className="dw-muted whitespace-nowrap text-xs max-xl:hidden">Keuangan anak kos</small>
+              </span>
+            </button>
+            <div className="relative hidden min-w-0 justify-self-center lg:block">
+              <PillTabs<View> label="Halaman" value={view} onSelect={go} items={tabItems} />
+            </div>
+            <div className="flex items-center gap-2.5 justify-self-end">
+              <span className="dw-muted text-[13px] font-semibold max-xl:hidden">Halo, {p.nama}</span>
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--dw-glass-2)] p-0.5 shadow-[inset_0_0_0_1px_var(--dw-rim)]" title={p.nama}>
+                <span className="dw-thumb h-[38px] w-[38px] rounded-full text-[12.5px]" style={{ ["--h" as string]: "206" }} aria-hidden="true">{inisial(p.nama)}</span>
+                <span className="sr-only">Pengguna: {p.nama}</span>
+              </span>
+            </div>
+          </motion.header>
+
+          <main ref={mainRef} className="dw-scroll min-w-0 flex-1 px-4 pb-[120px] sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pl-[104px] lg:pr-7">
+            <div className="mb-5 flex min-h-12 flex-wrap items-center gap-x-[clamp(20px,2.4vw,36px)] gap-y-3 max-md:mb-4">
+              <RiseTitle key={view} text={PAGES[view].title} />
+              <div
+                className={`ml-auto inline-flex h-[34px] items-center gap-[7px] rounded-full pl-3 pr-[13px] text-[13.5px] font-semibold text-[#14202a] transition-colors ${pillBg} [.dw[data-palette=mono]:not([data-theme=dark])_&]:shadow-[inset_0_0_0_1px_var(--dw-line)]`}
+                title={`Sisa anggaran ${labelBulan(ym)}`}
+              >
+                <span className="dw-ping relative h-[7px] w-[7px] rounded-full bg-current" aria-hidden="true" />
+                <span className="font-medium max-md:hidden">Sisa {labelBulan(ym, true)}</span>
+                <Count value={st.sisa} format={rupiah} duration={0.9} />
+              </div>
+            </div>
+
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={view} exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}>
+                {view === "ringkasan" && <DashboardView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onGo={go} onCatat={() => setCatat({ mode: "lain" })} toast={toast} />}
+                {view === "pengeluaran" && <ExpensesView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onCatat={() => setCatat({ mode: "lain" })} onHapus={aksi.hapusTransaksi} toast={toast} />}
+                {view === "stok" && <StockView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
+                {view === "belanja" && <ShoppingView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
+                {view === "pengaturan" && <SettingsView data={data} aksi={aksi} gagalSimpan={gagalSimpan} onTema={setTema} onPalet={setPalet} toast={toast} />}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
+
+        <ExpenseSheet awal={catat} data={data} onClose={() => setCatat(null)} onBeli={aksi.catatPembelian} onLain={aksi.catatLain} toast={toast} />
+
+        <div className="pointer-events-none fixed inset-x-3 bottom-[92px] z-[90] grid justify-items-center gap-2 lg:bottom-[18px]" role="status" aria-live="polite">
+          <AnimatePresence>
+            {toasts.map((t) => (
+              <motion.div
+                key={t.id}
+                layout
+                className="pointer-events-auto flex max-w-[min(440px,calc(100vw-36px))] items-center gap-2.5 rounded-full bg-[var(--dw-pill)] py-2.5 pl-2.5 pr-4 text-[13.5px] font-semibold text-[var(--dw-on-pill)] shadow-[var(--dw-shadow-pop)]"
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.2 } }}
+                transition={{ duration: 0.45, ease: CALM }}
+              >
+                <span className={`grid h-[26px] w-[26px] flex-none place-items-center rounded-full text-[#14202a] shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)] ${t.tone === "warn" ? "bg-[var(--dw-coral)]" : "bg-[var(--dw-mint)]"}`}>
+                  {t.tone === "warn" ? <TriangleAlert size={14} strokeWidth={2.4} aria-hidden="true" /> : <Check size={14} strokeWidth={2.4} aria-hidden="true" />}
+                </span>
+                <span className="min-w-0">{t.text}</span>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      </div>
+    </MotionConfig>
+  );
+}
