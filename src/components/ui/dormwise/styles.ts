@@ -228,7 +228,21 @@ export const STYLE = `
 /* tekan elastis: menyusut cepat, memantul pelan saat dilepas */
 .dw-btn,.dw-icon-btn,.dw-dock-btn{transition:background-color .2s,color .2s,opacity .2s,transform .6s cubic-bezier(.34,1.56,.64,1)}
 .dw-btn:active:not(:disabled),.dw-icon-btn:active:not(:disabled),.dw-dock-btn:active{transform:scale(.95);transition-duration:.2s,.2s,.2s,.12s}
+/* polymorph: satu objek hiasan, bernapas pelan saat diam */
+.dw-poly{cursor:grab;-webkit-tap-highlight-color:transparent}
+.dw-poly[data-drag]{cursor:grabbing}
+.dw-poly-napas{animation:dw-napas 6s ease-in-out infinite}
+.dw-poly[data-drag] .dw-poly-napas{animation-play-state:paused}
+.dw-poly stop{transition:stop-color .8s cubic-bezier(.22,1,.36,1)}
+/* kaca bening: memburamkan + membiaskan latar, tint sangat tipis */
+.dw-poly-glass{background:rgba(255,255,255,.1);-webkit-backdrop-filter:blur(2.5px) saturate(1.6) brightness(1.06);backdrop-filter:blur(2.5px) saturate(1.6) brightness(1.06)}
+.dw[data-refract] .dw-poly-glass{-webkit-backdrop-filter:url(#dw-lensa) blur(1.5px) saturate(1.6) brightness(1.06);backdrop-filter:url(#dw-lensa) blur(1.5px) saturate(1.6) brightness(1.06)}
+.dw[data-theme="dark"] .dw-poly-glass{background:rgba(255,255,255,.06)}
+.dw-poly-shadow{background:radial-gradient(closest-side,rgba(14,30,42,.32),rgba(14,30,42,0))}
+.dw[data-theme="dark"] .dw-poly-shadow{background:radial-gradient(closest-side,rgba(0,0,0,.6),rgba(0,0,0,0))}
+@keyframes dw-napas{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
 @media (prefers-reduced-motion:reduce){
+  .dw-poly-napas{animation:none}
   .dw-btn:active:not(:disabled),.dw-icon-btn:active:not(:disabled),.dw-dock-btn:active{transform:none}
   :is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn,.dw-lg)::before,:is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn,.dw-lg)::after{transition:none}
 }

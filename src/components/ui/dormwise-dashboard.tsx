@@ -38,6 +38,7 @@ import {
 import { STYLE } from "./dormwise/styles";
 import { Count, EXPO, CALM, ELASTIC, PillTabs, RiseTitle } from "./dormwise/primitives";
 import { DockDrop, LiquidGlassDefs, useLiquidGlass } from "./dormwise/liquid-glass";
+import { PolyOrb } from "./dormwise/poly-orb";
 import { DashboardView } from "./dormwise/dashboard-view";
 import { ExpensesView } from "./dormwise/expenses-view";
 import { ExpenseSheet } from "./dormwise/expense-sheet";
@@ -255,6 +256,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
               <PillTabs<View> label="Halaman" value={view} onSelect={go} items={tabItems} />
             </div>
             <div className="flex items-center gap-2.5 justify-self-end">
+              <PolyOrb batas={rootRef} />
               <span className="dw-muted text-[13px] font-semibold max-xl:hidden">Halo, {p.nama}</span>
               <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--dw-glass-2)] p-0.5 shadow-[inset_0_0_0_1px_var(--dw-rim)]" title={p.nama}>
                 <span className="dw-thumb h-[38px] w-[38px] rounded-full text-[12.5px]" style={{ ["--h" as string]: "206" }} aria-hidden="true">{inisial(p.nama)}</span>
