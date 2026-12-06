@@ -36,7 +36,8 @@ import {
   type Tema,
 } from "@/lib/dormwise";
 import { STYLE } from "./dormwise/styles";
-import { Count, EXPO, CALM, PillTabs, RiseTitle } from "./dormwise/primitives";
+import { Count, EXPO, CALM, ELASTIC, PillTabs, RiseTitle } from "./dormwise/primitives";
+import { DockDrop, LiquidGlassDefs, useLiquidGlass } from "./dormwise/liquid-glass";
 import { DashboardView } from "./dormwise/dashboard-view";
 import { ExpensesView } from "./dormwise/expenses-view";
 import { ExpenseSheet } from "./dormwise/expense-sheet";
@@ -64,6 +65,8 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
   const reduce = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const dockRef = useRef<HTMLElement>(null);
+  useLiquidGlass(rootRef);
   const [view, setView] = useState<View>("ringkasan");
   const [catat, setCatat] = useState<CatatAwal | null>(null);
   const [bell, setBell] = useState(false);
@@ -163,19 +166,23 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
     <MotionConfig reducedMotion="user">
       <div ref={rootRef} data-theme={p.tema} data-palette={p.palet} className={`dw relative isolate w-full min-w-0 overflow-x-clip lg:h-[100dvh] lg:overflow-hidden ${className}`}>
         <style>{STYLE}</style>
+        <LiquidGlassDefs />
         <div className="dw-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden lg:absolute" aria-hidden="true"><i /><i /><i /></div>
 
         <div className="relative mx-auto flex w-full max-w-[100rem] flex-col lg:h-full">
           {/* dok: pil gelap di tepi kiri (lg+), bilah di bawah untuk HP */}
           <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:absolute lg:inset-x-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center">
             <motion.nav
+              ref={dockRef}
               aria-label="Navigasi dan alat"
               data-dw-bell=""
-              className="relative flex gap-1 rounded-full bg-[var(--dw-dock)] p-1.5 text-[var(--dw-on-dock)] shadow-[0_20px_40px_-18px_rgba(10,20,30,.5)] max-[380px]:gap-0 lg:flex-col lg:p-2 [.dw[data-theme=dark]_&]:shadow-[inset_0_0_0_1px_var(--dw-line),0_20px_40px_-18px_rgba(0,0,0,.6)] [.dw[data-theme=dark]_&]:backdrop-blur-[18px]"
+              data-drop=""
+              className="dw-dock dw-dock-glass dw-lg relative flex gap-1 rounded-full bg-[var(--dw-dock)] p-1.5 text-[var(--dw-on-dock)] shadow-[0_20px_40px_-18px_rgba(10,20,30,.5)] max-[380px]:gap-0 lg:flex-col lg:p-2 [.dw[data-theme=dark]_&]:shadow-[inset_0_0_0_1px_var(--dw-line),0_20px_40px_-18px_rgba(0,0,0,.6)]"
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.7, ease: EXPO, delay: 0.1 }}
+              transition={{ ...ELASTIC, delay: 0.1 }}
             >
+              <DockDrop navRef={dockRef} active={view} />
               {dockBtns.map((b) => (
                 <div key={b.id} className="contents">
                   {b.id === "bell" && <span className="mx-1 my-2.5 w-px bg-white/15 max-[380px]:mx-0.5 lg:mx-2.5 lg:my-1 lg:h-px lg:w-auto" aria-hidden="true" />}
@@ -202,7 +209,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
                 {bell && (
                   <div className="absolute bottom-[calc(100%+10px)] left-1/2 w-[min(380px,calc(100vw-24px))] -translate-x-1/2 lg:bottom-auto lg:left-[calc(100%+14px)] lg:top-1/2 lg:translate-x-0 lg:-translate-y-1/2">
                     <motion.div role="dialog" aria-label="Peringatan" className="dw-float overflow-hidden rounded-[22px] text-[var(--dw-text)]"
-                      initial={{ opacity: 0, scale: 0.95, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 4, transition: { duration: 0.15 } }} transition={{ duration: 0.35, ease: CALM }}>
+                      initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 4, transition: { duration: 0.15 } }} transition={{ ...ELASTIC, opacity: { duration: 0.2 } }}>
                       <div className="flex items-center justify-between border-b border-[var(--dw-line)] px-4 py-3.5">
                         <b className="text-sm font-bold">Peringatan</b>
                         <span className="dw-faint text-[12.5px]">{notices.length ? `${notices.length} perlu perhatian` : "semua aman"}</span>
@@ -289,11 +296,11 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
               <motion.div
                 key={t.id}
                 layout
-                className="pointer-events-auto flex max-w-[min(440px,calc(100vw-36px))] items-center gap-2.5 rounded-full bg-[var(--dw-pill)] py-2.5 pl-2.5 pr-4 text-[13.5px] font-semibold text-[var(--dw-on-pill)] shadow-[var(--dw-shadow-pop)]"
-                initial={{ opacity: 0, y: 16, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
+                className="dw-lg pointer-events-auto flex max-w-[min(440px,calc(100vw-36px))] items-center gap-2.5 rounded-full bg-[var(--dw-pill)] py-2.5 pl-2.5 pr-4 text-[13.5px] font-semibold text-[var(--dw-on-pill)] shadow-[var(--dw-shadow-pop)]"
+                initial={{ opacity: 0, y: 18, scaleX: 0.9, scaleY: 0.96 }}
+                animate={{ opacity: 1, y: 0, scaleX: 1, scaleY: 1 }}
                 exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.2 } }}
-                transition={{ duration: 0.45, ease: CALM }}
+                transition={{ ...ELASTIC, opacity: { duration: 0.25 } }}
               >
                 <span className={`grid h-[26px] w-[26px] flex-none place-items-center rounded-full text-[#14202a] shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)] ${t.tone === "warn" ? "bg-[var(--dw-coral)]" : "bg-[var(--dw-mint)]"}`}>
                   {t.tone === "warn" ? <TriangleAlert size={14} strokeWidth={2.4} aria-hidden="true" /> : <Check size={14} strokeWidth={2.4} aria-hidden="true" />}

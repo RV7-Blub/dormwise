@@ -186,6 +186,52 @@ export const STYLE = `
 .dw-row{transition:background-color .15s}
 .dw-row:hover{background:var(--dw-surface-2)}
 @media (prefers-reduced-motion:reduce){.dw-mesh i,.dw-ping::after{animation:none}}
+
+/* ── Liquid Glass ─────────────────────────────────────────────────────────
+   Lapisan cahaya di atas permukaan kaca yang sudah ada. Tidak mengubah
+   layout maupun warna: hanya pseudo-element yang tidak menerima klik.
+   --lx/--ly = posisi sumber cahaya (diisi oleh pointer, default dari atas). */
+:is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn:not(.dw-btn-ghost),.dw-lg){position:relative;--lx:50%;--ly:-30%}
+:is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn:not(.dw-btn-ghost),.dw-lg)::before{
+  content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(160px circle at var(--lx) var(--ly),rgba(255,255,255,.42),rgba(255,255,255,0) 70%),
+    linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 42%);
+  mix-blend-mode:soft-light;opacity:.5;transition:opacity .6s cubic-bezier(.22,1,.36,1)
+}
+:is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn:not(.dw-btn-ghost),.dw-lg)::after{
+  content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:radial-gradient(240px circle at var(--lx) var(--ly),rgba(255,255,255,.7),rgba(255,255,255,.1) 55%,rgba(255,255,255,0) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  opacity:.3;transition:opacity .6s cubic-bezier(.22,1,.36,1)
+}
+.dw[data-theme="dark"] :is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn:not(.dw-btn-ghost),.dw-lg)::after{opacity:.16}
+:is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn,.dw-lg)[data-lit]::before{opacity:1}
+:is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn,.dw-lg)[data-lit]::after{opacity:.85}
+.dw[data-theme="dark"] :is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn,.dw-lg)[data-lit]::after{opacity:.45}
+@media (hover:none){:is(.dw-pane,.dw-tile,.dw-ocean)::before{opacity:.35}}
+
+/* refraksi: kaca membiaskan isi di belakangnya. url() hanya di Chromium;
+   browser lain memakai blur yang sama ringannya. */
+.dw-refract{-webkit-backdrop-filter:blur(10px) saturate(1.35);backdrop-filter:blur(10px) saturate(1.35)}
+.dw[data-refract] .dw-refract{-webkit-backdrop-filter:url(#dw-lensa) blur(5px) saturate(1.35);backdrop-filter:url(#dw-lensa) blur(5px) saturate(1.35)}
+.dw[data-theme="dark"] .dw-dock-glass{-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3)}
+.dw[data-theme="dark"][data-refract] .dw-dock-glass{backdrop-filter:url(#dw-lensa) blur(14px) saturate(1.3)}
+
+/* tetesan kaca: pil aktif yang meluncur cair */
+.dw-drop{box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(20,40,56,.04),0 2px 8px rgba(20,40,56,.1)}
+.dw[data-theme="dark"] .dw-drop{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 8px rgba(0,0,0,.25)}
+.dw-dock-drop{background:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(0,0,0,.12)}
+.dw-dock[data-drop] .dw-dock-btn[aria-current="page"]:not(:hover):not(:focus-visible){background:transparent}
+
+/* tekan elastis: menyusut cepat, memantul pelan saat dilepas */
+.dw-btn,.dw-icon-btn,.dw-dock-btn{transition:background-color .2s,color .2s,opacity .2s,transform .6s cubic-bezier(.34,1.56,.64,1)}
+.dw-btn:active:not(:disabled),.dw-icon-btn:active:not(:disabled),.dw-dock-btn:active{transform:scale(.95);transition-duration:.2s,.2s,.2s,.12s}
+@media (prefers-reduced-motion:reduce){
+  .dw-btn:active:not(:disabled),.dw-icon-btn:active:not(:disabled),.dw-dock-btn:active{transform:none}
+  :is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn,.dw-lg)::before,:is(.dw-pane,.dw-tile,.dw-ocean,.dw-btn,.dw-lg)::after{transition:none}
+}
 }
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 `;

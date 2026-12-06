@@ -17,6 +17,31 @@ export const EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 export const IN_OUT: [number, number, number, number] = [0.65, 0, 0.35, 1];
 export const CALM: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
+/** Pegas cair: cepat sampai, sedikit melewati, lalu tenang. */
+export const LIQUID = { type: "spring", stiffness: 380, damping: 30, mass: 0.9 } as const;
+/** Pegas elastis untuk permukaan yang muncul (sheet, toast, popover). */
+export const ELASTIC = { type: "spring", stiffness: 300, damping: 30, mass: 1 } as const;
+
+/**
+ * Tetesan yang berubah bentuk saat berpindah: memanjang ke arah gerak,
+ * memipih, lalu kembali bulat. Hanya transform, jadi ringan.
+ */
+export function Jelly({ k, className }: { k: number | string; className?: string }) {
+  const reduce = useReducedMotion();
+  const sx = useMotionValue(1);
+  const sy = useMotionValue(1);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (reduce) return;
+    const o = { duration: 0.6, times: [0, 0.3, 0.65, 1], ease: "easeOut" as const };
+    const a = animate(sx, [1, 1.14, 0.97, 1], o);
+    const b = animate(sy, [1, 0.86, 1.03, 1], o);
+    return () => { a.stop(); b.stop(); };
+  }, [k, reduce, sx, sy]);
+  return <motion.span className={className} style={{ scaleX: sx, scaleY: sy }} />;
+}
+
 export const INPUT = "dw-input";
 
 /** Angka yang menghitung naik ke nilainya. */
@@ -80,14 +105,11 @@ export function Segmented<T extends string>({ items, value, onChange, label, sma
     e.currentTarget.querySelectorAll("button")[n]?.focus();
   };
   return (
-    <div role={tabs ? "tablist" : "group"} aria-label={label} onKeyDown={onKey} className="dw-well relative inline-grid auto-cols-fr grid-flow-col rounded-full p-[3px]">
+    <div role={tabs ? "tablist" : "group"} aria-label={label} onKeyDown={onKey} className="dw-well dw-lg relative inline-grid auto-cols-fr grid-flow-col rounded-full p-[3px]">
       <span className="pointer-events-none absolute inset-y-[3px] left-[3px]" style={{ width: `calc((100% - 6px) / ${items.length})` }} aria-hidden="true">
-        <motion.span
-          className="block h-full rounded-full bg-[var(--dw-glass-3)] shadow-[0_2px_8px_rgba(20,40,56,.1)] [.dw[data-theme=dark]_&]:bg-white/15"
-          initial={false}
-          animate={{ x: `${i * 100}%` }}
-          transition={{ duration: 0.5, ease: EXPO }}
-        />
+        <motion.span className="block h-full" initial={false} animate={{ x: `${i * 100}%` }} transition={LIQUID}>
+          <Jelly k={i} className="dw-drop block h-full rounded-full bg-[var(--dw-glass-3)] [.dw[data-theme=dark]_&]:bg-white/15" />
+        </motion.span>
       </span>
       {items.map((it) => {
         const on = it.id === value;
@@ -134,11 +156,17 @@ export function PillTabs<T extends string>({ items, value, onSelect, label }: { 
     if (!el || !el.offsetWidth) { animate(op, 0, { duration: 0.2 }); prev.current = null; return; }
     const W = box.scrollWidth, H = box.offsetHeight;
     const L0 = el.offsetLeft, R0 = W - (el.offsetLeft + el.offsetWidth);
-    t.set(el.offsetTop); b.set(H - (el.offsetTop + el.offsetHeight));
+    const T0 = el.offsetTop, B0 = H - (el.offsetTop + el.offsetHeight);
+    t.set(T0); b.set(B0);
     const p = prev.current;
     prev.current = [L0, R0];
     if (!animated || reduce || !p) { l.set(L0); r.set(R0); animate(op, 1, { duration: p || !animated ? 0 : 0.25 }); return; }
+    if (p[0] === L0 && p[1] === R0) return;
     animate(op, 1, { duration: 0.2 });
+    // cairan menipis saat meregang, lalu kembali penuh begitu tiba
+    const tipis = { duration: 0.55, times: [0, 0.4, 1], ease: "easeInOut" as const };
+    animate(t, [T0, T0 + 2.5, T0], tipis);
+    animate(b, [B0, B0 + 2.5, B0], tipis);
     const right = L0 > p[0];
     animate(l, L0, { duration: right ? 0.55 : 0.36, ease: right ? IN_OUT : CALM });
     animate(r, R0, { duration: right ? 0.36 : 0.55, ease: right ? CALM : IN_OUT });
@@ -172,7 +200,7 @@ export function PillTabs<T extends string>({ items, value, onSelect, label }: { 
       );
     });
   return (
-    <nav aria-label={label} className="dw-noscroll min-w-0 max-w-full overflow-x-auto rounded-full bg-[var(--dw-glass)] shadow-[inset_0_0_0_1px_var(--dw-rim)]">
+    <nav aria-label={label} className="dw-noscroll dw-refract dw-lg min-w-0 max-w-full overflow-x-auto rounded-full bg-[var(--dw-glass)] shadow-[inset_0_0_0_1px_var(--dw-rim)]">
       <div ref={track} className="relative flex w-max gap-0.5 p-1">
         {row(false)}
         <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[2] flex gap-0.5 bg-[var(--dw-pill)] p-1 text-[var(--dw-on-pill)]" style={{ clipPath: clip, opacity: op }}>
@@ -270,10 +298,9 @@ export function Sheet({ open, onClose, title, children, footer, wide = false }: 
             aria-modal="true"
             aria-label={title}
             className={`dw-float absolute bottom-3 right-3 top-3 flex ${wide ? "w-[min(560px,calc(100vw-24px))]" : "w-[min(460px,calc(100vw-24px))]"} flex-col overflow-hidden rounded-[28px] max-sm:inset-0 max-sm:w-full max-sm:rounded-none`}
-            initial={{ x: "105%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "105%" }}
-            transition={{ duration: 0.55, ease: EXPO }}
+            initial={{ x: "105%", scaleY: 0.97 }}
+            animate={{ x: 0, scaleY: 1, transition: ELASTIC }}
+            exit={{ x: "105%", scaleY: 0.98, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
           >
             <div className="flex items-center gap-2.5 border-b border-[var(--dw-line)] px-[22px] py-5">
               <h2 className="text-[22px] font-bold tracking-[-0.02em]">{title}</h2>
@@ -358,7 +385,7 @@ export function StatStrip({ items }: { items: { label: string; value: number; fo
 /** Pemilih bulan aktif: ◀ Desember 2026 ▶ */
 export function MonthNav({ value, onChange }: { value: string; onChange: (ym: string) => void }) {
   return (
-    <div className="dw-well inline-flex items-center gap-0.5 rounded-full p-[3px]" role="group" aria-label="Bulan aktif">
+    <div className="dw-well dw-lg inline-flex items-center gap-0.5 rounded-full p-[3px]" role="group" aria-label="Bulan aktif">
       <button type="button" aria-label="Bulan sebelumnya" onClick={() => onChange(geserBulan(value, -1))} className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-[var(--dw-glass-3)]">
         <ChevronLeft size={17} aria-hidden="true" />
       </button>
