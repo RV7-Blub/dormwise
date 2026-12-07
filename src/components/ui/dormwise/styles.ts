@@ -233,13 +233,20 @@ export const STYLE = `
 .dw-poly[data-drag]{cursor:grabbing}
 .dw-poly-napas{animation:dw-napas 6s ease-in-out infinite}
 .dw-poly[data-drag] .dw-poly-napas{animation-play-state:paused}
-.dw-poly stop{transition:stop-color .8s cubic-bezier(.22,1,.36,1)}
 /* kaca bening: memburamkan + membiaskan latar, tint sangat tipis */
-.dw-poly-glass{background:rgba(255,255,255,.1);-webkit-backdrop-filter:blur(2.5px) saturate(1.6) brightness(1.06);backdrop-filter:blur(2.5px) saturate(1.6) brightness(1.06)}
-.dw[data-refract] .dw-poly-glass{-webkit-backdrop-filter:url(#dw-lensa) blur(1.5px) saturate(1.6) brightness(1.06);backdrop-filter:url(#dw-lensa) blur(1.5px) saturate(1.6) brightness(1.06)}
-.dw[data-theme="dark"] .dw-poly-glass{background:rgba(255,255,255,.06)}
-.dw-poly-shadow{background:radial-gradient(closest-side,rgba(14,30,42,.32),rgba(14,30,42,0))}
-.dw[data-theme="dark"] .dw-poly-shadow{background:radial-gradient(closest-side,rgba(0,0,0,.6),rgba(0,0,0,0))}
+.dw-poly-glass{background:rgba(255,255,255,.06);-webkit-backdrop-filter:blur(1.2px) saturate(1.35) brightness(1.08);backdrop-filter:blur(1.2px) saturate(1.35) brightness(1.08)}
+.dw[data-refract] .dw-poly-glass{-webkit-backdrop-filter:url(#dw-lensa) blur(.6px) saturate(1.35) brightness(1.08);backdrop-filter:url(#dw-lensa) blur(.6px) saturate(1.35) brightness(1.08)}
+.dw[data-theme="dark"] .dw-poly-glass{background:rgba(255,255,255,.04)}
+.dw-poly-shadow{fill:rgba(14,30,42,.34);transform-origin:50% 50%}
+.dw[data-theme="dark"] .dw-poly-shadow{fill:rgba(0,0,0,.55)}
+/* tetes air kecil: kaca bening mini dengan kilau kiri atas, tepi gelap kanan bawah, bayangan ke kanan bawah */
+.dw-tetes{border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 12%,rgba(255,255,255,.28) 30%,rgba(255,255,255,.05) 62%,rgba(255,255,255,.22) 100%);box-shadow:inset -1px -1.4px 1.6px rgba(11,26,36,.3),inset .8px .8px 1.2px rgba(255,255,255,.85),1.5px 3px 3px -1px rgba(14,30,42,.28);-webkit-backdrop-filter:blur(1px) saturate(1.5);backdrop-filter:blur(1px) saturate(1.5)}
+.dw[data-theme="dark"] .dw-tetes{box-shadow:inset -1px -1.4px 1.6px rgba(0,0,0,.5),inset .8px .8px 1.2px rgba(255,255,255,.7),1.5px 3px 3px -1px rgba(0,0,0,.5)}
+.dw-poly-gelap{fill:#0b1a24;opacity:.5}
+.dw[data-theme="dark"] .dw-poly-gelap{fill:#000;opacity:.45}
+.dw-poly-pelangi{opacity:.75}
+.dw[data-theme="dark"] .dw-poly-pelangi{opacity:.9}
+.dw[data-theme="dark"] .dw-poly-kaustik{opacity:.55}
 @keyframes dw-napas{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
 @media (prefers-reduced-motion:reduce){
   .dw-poly-napas{animation:none}
