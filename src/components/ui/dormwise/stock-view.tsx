@@ -23,6 +23,7 @@ import {
   type BarisSalah,
   type DataDormWise,
 } from "@/lib/dormwise";
+import { bacaTeksFile, fileExcel, TERIMA_FILE_KATALOG } from "@/lib/xlsx";
 import type { AksiDormWise } from "@/hooks/use-dormwise";
 import { CALM, ConfirmButton, EXPO, EmptyState, Field, INPUT, Segmented, Sheet, StatStrip, Stepper, Thumb } from "./primitives";
 import type { CatatAwal, ToastFn } from "./types";
@@ -288,7 +289,7 @@ function ImportSheet({ open, data, onClose, onMuat, toast }: { open: boolean; da
     e.target.value = "";
     if (!file) return;
     if (file.size > 1_000_000) { toast("File terlalu besar (maksimal 1 MB)", "warn"); return; }
-    file.text().then((t) => baca(file.name, t)).catch(() => toast("File tidak bisa dibaca", "warn"));
+    bacaTeksFile(file).then((t) => baca(file.name, t)).catch((err: unknown) => toast(err instanceof Error && fileExcel(file.name) ? err.message : "File tidak bisa dibaca", "warn"));
   };
   const muat = () => {
     if (!sumber?.valid.length) return;
@@ -311,11 +312,11 @@ function ImportSheet({ open, data, onClose, onMuat, toast }: { open: boolean; da
       </>}
     >
       <p className="dw-muted text-[13.5px]">
-        Format TSV (dipisah TAB): <span className="dw-mono">kode, nama, kategori, harga, stok, stok_min</span>. Kolom stok boleh dikosongkan. Baris judul dan baris berawalan <span className="dw-mono">#</span> diabaikan. Bisa dibuat dari Excel atau Google Sheets lewat Simpan sebagai .tsv.
+        Format TSV (dipisah TAB): <span className="dw-mono">kode, nama, kategori, harga, stok, stok_min</span>. Kolom stok boleh dikosongkan. Baris judul dan baris berawalan <span className="dw-mono">#</span> diabaikan. File Excel (.xlsx) juga bisa langsung dipilih; yang dibaca sheet pertamanya.
       </p>
       <div className="flex flex-wrap gap-2">
-        <input ref={fileRef} type="file" accept=".tsv,.txt,text/tab-separated-values,text/plain" className="sr-only" onChange={onFile} tabIndex={-1} aria-hidden="true" />
-        <button type="button" className="dw-btn dw-btn-ink" onClick={() => fileRef.current?.click()}><Upload size={16} aria-hidden="true" />Pilih file .tsv</button>
+        <input ref={fileRef} type="file" accept={TERIMA_FILE_KATALOG} className="sr-only" onChange={onFile} tabIndex={-1} aria-hidden="true" />
+        <button type="button" className="dw-btn dw-btn-ink" onClick={() => fileRef.current?.click()}><Upload size={16} aria-hidden="true" />Pilih file .xlsx / .tsv</button>
         {Object.entries(CONTOH_TSV).map(([k, c]) => (
           <button key={k} type="button" className="dw-btn dw-btn-sm" onClick={() => baca(`${c.label} (contoh)`, c.isi)}>{c.label}</button>
         ))}

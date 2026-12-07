@@ -9,6 +9,7 @@ import {
   type DataDormWise,
   type Pengaturan,
 } from "@/lib/dormwise";
+import { bacaTeksFile, fileExcel, TERIMA_FILE_KATALOG } from "@/lib/xlsx";
 import { CALM, ELASTIC } from "./primitives";
 
 /**
@@ -37,7 +38,9 @@ export function GateView({ pengaturan, onMulai }: {
 
   const baca = (nama: string, teks: string) => {
     let obj: unknown = undefined;
-    try { obj = JSON.parse(teks); } catch { /* bukan JSON: coba sebagai katalog TSV */ }
+    if (!fileExcel(nama)) {
+      try { obj = JSON.parse(teks); } catch { /* bukan JSON: coba sebagai katalog TSV */ }
+    }
     if (obj !== undefined) {
       const d = validasiCadangan(obj);
       if (!d) { setGalat(`${nama} bukan cadangan DormWise yang dikenali.`); return; }
@@ -63,16 +66,16 @@ export function GateView({ pengaturan, onMulai }: {
     setGalat(null);
     if (file.size > 5_000_000) { setGalat("File terlalu besar (maksimal 5 MB)."); return; }
     setMembaca(true);
-    file.text()
+    bacaTeksFile(file)
       .then((t) => baca(file.name, t))
-      .catch(() => setGalat("File tidak bisa dibaca."))
+      .catch((err: unknown) => setGalat(err instanceof Error && fileExcel(file.name) ? err.message : "File tidak bisa dibaca."))
       .finally(() => setMembaca(false));
   };
 
   const opsi = [
     {
       id: "file", icon: FileUp, judul: membaca ? "Membaca file…" : "Muat data dari file",
-      desc: "Cadangan .json, atau katalog barang .tsv",
+      desc: "Cadangan .json, atau katalog barang Excel / .tsv",
       onClick: () => fileRef.current?.click(),
     },
     {
@@ -125,7 +128,7 @@ export function GateView({ pengaturan, onMulai }: {
             </button>
           ))}
         </div>
-        <input ref={fileRef} type="file" accept=".json,.tsv,.txt,application/json,text/tab-separated-values,text/plain" className="sr-only" onChange={onFile} tabIndex={-1} aria-hidden="true" />
+        <input ref={fileRef} type="file" accept={`.json,application/json,${TERIMA_FILE_KATALOG}`} className="sr-only" onChange={onFile} tabIndex={-1} aria-hidden="true" />
 
         {galat && (
           <motion.p role="alert" className="dw-banner" data-s="lewat" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: CALM }}>
