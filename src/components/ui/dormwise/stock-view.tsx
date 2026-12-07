@@ -1,31 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Download, Minus, Pencil, Plus, Search, ShoppingBasket, Upload } from "lucide-react";
+import { Minus, Pencil, Plus, Search, ShoppingBasket } from "lucide-react";
 import {
-  CONTOH_TSV,
   KATEGORI_BARANG,
   LABEL_STOK,
   angka,
-  bacaKatalogTSV,
   cariBiner,
   cekKode,
   cekTeks,
-  gabungKatalog,
-  keTSV,
   perluBeli,
   rupiah,
   saranJumlahBeli,
   statusStok,
-  unduh,
   uraikanAngka,
   type Barang,
-  type BarangMasuk,
-  type BarisSalah,
   type DataDormWise,
 } from "@/lib/dormwise";
-import { bacaTeksFile, fileExcel, TERIMA_FILE_KATALOG } from "@/lib/xlsx";
 import type { AksiDormWise } from "@/hooks/use-dormwise";
-import { CALM, ConfirmButton, EXPO, EmptyState, Field, INPUT, Segmented, Sheet, StatStrip, Stepper, Thumb } from "./primitives";
+import { ConfirmButton, EXPO, EmptyState, Field, INPUT, Segmented, Sheet, StatStrip, Stepper, Thumb } from "./primitives";
 import type { CatatAwal, ToastFn } from "./types";
 
 type Urut = "kode" | "nama" | "kategori" | "harga" | "stok";
@@ -34,14 +26,13 @@ const URUT: { id: Urut; label: string }[] = [
 ];
 const warnaStok = { aman: "var(--dw-up)", menipis: "var(--dw-warn)", habis: "var(--dw-down)" } as const;
 
-/** Menu 2, 4 dan 8: kelola barang & stok, catat pemakaian, muat katalog dari file. */
+/** Menu 2 dan 4: kelola barang & stok, catat pemakaian. Muat katalog (menu 8) ada di Ringkasan. */
 export function StockView({ data, aksi, onCatat, toast }: { data: DataDormWise; aksi: AksiDormWise; onCatat: (a: CatatAwal) => void; toast: ToastFn }) {
   const [q, setQ] = useState("");
   const [urut, setUrut] = useState<Urut>("kode");
   const [arah, setArah] = useState<"naik" | "turun">("naik");
   const [filter, setFilter] = useState<"semua" | "perlu">("semua");
   const [edit, setEdit] = useState<string | "baru" | null>(null);
-  const [impor, setImpor] = useState(false);
 
   const barang = data.barang;
   const perlu = barang.filter(perluBeli);
@@ -80,8 +71,6 @@ export function StockView({ data, aksi, onCatat, toast }: { data: DataDormWise; 
         <div className="flex flex-wrap items-center gap-2.5">
           <Segmented<"semua" | "perlu"> label="Saring" items={[{ id: "semua", label: "Semua" }, { id: "perlu", label: "Perlu dibeli" }]} value={filter} onChange={setFilter} counts={{ perlu: perlu.length }} />
           <div className="ml-auto flex flex-wrap gap-2 max-sm:w-full">
-            <button type="button" className="dw-btn max-sm:flex-1" onClick={() => setImpor(true)}><Upload size={16} aria-hidden="true" />Muat dari file</button>
-            <button type="button" className="dw-btn max-sm:flex-1" disabled={!barang.length} onClick={() => { unduh("katalog-dormwise.tsv", keTSV(barang), "text/tab-separated-values"); toast("Katalog diekspor ke katalog-dormwise.tsv"); }}><Download size={16} aria-hidden="true" />Ekspor TSV</button>
             <button type="button" className="dw-btn dw-btn-ink max-sm:w-full" onClick={() => setEdit("baru")}><Plus size={16} aria-hidden="true" />Tambah barang</button>
           </div>
         </div>
@@ -151,14 +140,13 @@ export function StockView({ data, aksi, onCatat, toast }: { data: DataDormWise; 
         <div className="dw-pane">
           <EmptyState
             title={barang.length ? "Tidak ada barang yang cocok" : "Katalog masih kosong"}
-            desc={barang.length ? "Coba kata kunci lain atau pilih Semua." : "Tambahkan barang satu per satu, atau muat katalog dari file TSV."}
-            action={!barang.length ? <button type="button" className="dw-btn dw-btn-ink" onClick={() => setImpor(true)}><Upload size={16} aria-hidden="true" />Muat dari file</button> : undefined}
+            desc={barang.length ? "Coba kata kunci lain atau pilih Semua." : "Tambahkan barang satu per satu, atau impor katalog lewat tombol Impor file di Ringkasan."}
+            action={!barang.length ? <button type="button" className="dw-btn dw-btn-ink" onClick={() => setEdit("baru")}><Plus size={16} aria-hidden="true" />Tambah barang</button> : undefined}
           />
         </div>
       )}
 
       <BarangSheet kode={edit} data={data} aksi={aksi} onClose={() => setEdit(null)} onCatat={onCatat} onPakai={pakai} onBelanja={keBelanja} toast={toast} />
-      <ImportSheet open={impor} data={data} onClose={() => setImpor(false)} onMuat={aksi.muatKatalog} toast={toast} />
     </div>
   );
 }
@@ -268,116 +256,6 @@ function BarangSheet({ kode, data, aksi, onClose, onCatat, onPakai, onBelanja, t
             </div>
           </section>
         </>
-      )}
-    </Sheet>
-  );
-}
-
-/* ── lembar muat katalog dari file TSV ──────────────────────────────────── */
-function ImportSheet({ open, data, onClose, onMuat, toast }: { open: boolean; data: DataDormWise; onClose: () => void; onMuat: (b: Barang[]) => void; toast: ToastFn }) {
-  const [sumber, setSumber] = useState<{ nama: string; valid: BarangMasuk[]; salah: BarisSalah[] } | null>(null);
-  const [mode, setMode] = useState<"gabung" | "ganti">("gabung");
-  const fileRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (open) { setSumber(null); setMode("gabung"); } }, [open]);
-
-  const baca = (nama: string, teks: string) => {
-    const h = bacaKatalogTSV(teks);
-    setSumber({ nama, ...h });
-  };
-  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (file.size > 1_000_000) { toast("File terlalu besar (maksimal 1 MB)", "warn"); return; }
-    bacaTeksFile(file).then((t) => baca(file.name, t)).catch((err: unknown) => toast(err instanceof Error && fileExcel(file.name) ? err.message : "File tidak bisa dibaca", "warn"));
-  };
-  const muat = () => {
-    if (!sumber?.valid.length) return;
-    const h = gabungKatalog(data.barang, sumber.valid, mode);
-    onMuat(h.barang);
-    toast(mode === "ganti" ? `Katalog diganti: ${h.ditambah} barang` : `Katalog digabung: ${h.ditambah} baru, ${h.diperbarui} diperbarui`);
-    if (h.perubahanHarga.length) toast(`${h.perubahanHarga.length} harga acuan berubah, misalnya ${h.perubahanHarga[0].nama}: ${rupiah(h.perubahanHarga[0].dari)} → ${rupiah(h.perubahanHarga[0].ke)}`);
-    onClose();
-  };
-
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      wide
-      title="Muat katalog dari file"
-      footer={<>
-        <button type="button" className="dw-btn dw-btn-ghost" onClick={onClose}>Batal</button>
-        <button type="button" className="dw-btn dw-btn-ink" disabled={!sumber?.valid.length} onClick={muat}>Muat {sumber?.valid.length ?? 0} barang</button>
-      </>}
-    >
-      <p className="dw-muted text-[13.5px]">
-        Format TSV (dipisah TAB): <span className="dw-mono">kode, nama, kategori, harga, stok, stok_min</span>. Kolom stok boleh dikosongkan. Baris judul dan baris berawalan <span className="dw-mono">#</span> diabaikan. File Excel (.xlsx) juga bisa langsung dipilih; yang dibaca sheet pertamanya.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <input ref={fileRef} type="file" accept={TERIMA_FILE_KATALOG} className="sr-only" onChange={onFile} tabIndex={-1} aria-hidden="true" />
-        <button type="button" className="dw-btn dw-btn-ink" onClick={() => fileRef.current?.click()}><Upload size={16} aria-hidden="true" />Pilih file .xlsx / .tsv</button>
-        {Object.entries(CONTOH_TSV).map(([k, c]) => (
-          <button key={k} type="button" className="dw-btn dw-btn-sm" onClick={() => baca(`${c.label} (contoh)`, c.isi)}>{c.label}</button>
-        ))}
-      </div>
-
-      {sumber && (
-        <motion.div className="grid gap-4" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: CALM }}>
-          <div className="flex flex-wrap items-center gap-2">
-            <b className="text-[14px]">{sumber.nama}</b>
-            <span className="dw-badge" data-s="aman">{sumber.valid.length} valid</span>
-            {sumber.salah.length > 0 && <span className="dw-badge" data-s="lewat">{sumber.salah.length} ditolak</span>}
-          </div>
-          {sumber.salah.length > 0 && (
-            <section aria-label="Baris yang ditolak" className="grid gap-2">
-              <h3 className="text-[13.5px] font-semibold">Baris yang dilewati</h3>
-              <ul className="dw-scroll m-0 grid max-h-[220px] list-none gap-1.5 overflow-y-auto p-0">
-                {sumber.salah.map((s) => (
-                  <li key={s.baris} className="rounded-[12px] bg-[var(--dw-down-soft)] px-3 py-2">
-                    <p className="text-[13px] font-semibold text-[var(--dw-down)]">Baris {s.baris}: {s.alasan}</p>
-                    <p className="dw-mono dw-muted truncate">{s.isi}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {sumber.valid.length > 0 && (
-            <>
-              <section aria-label="Pratinjau data valid" className="grid gap-2">
-                <h3 className="text-[13.5px] font-semibold">Pratinjau</h3>
-                <div className="dw-well overflow-hidden rounded-[14px]">
-                  <table className="w-full text-[13px]">
-                    <tbody>
-                      {sumber.valid.slice(0, 6).map((b) => {
-                        const lama = data.barang.find((x) => x.kode === b.kode);
-                        return (
-                          <tr key={b.kode} className="border-b border-[var(--dw-line)] last:border-b-0">
-                            <td className="dw-mono py-2 pl-3 pr-2">{b.kode}</td>
-                            <td className="truncate px-2 py-2">{b.nama}</td>
-                            <td className="whitespace-nowrap py-2 pl-2 pr-3 text-right">
-                              {lama && lama.harga !== b.harga && mode === "gabung" && <span className="dw-faint mr-1.5 line-through">{rupiah(lama.harga)}</span>}
-                              {rupiah(b.harga)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  {sumber.valid.length > 6 && <p className="dw-faint px-3 py-2 text-[12.5px]">… dan {sumber.valid.length - 6} lainnya</p>}
-                </div>
-              </section>
-              <section aria-label="Cara memuat" className="grid gap-2">
-                <Segmented<"gabung" | "ganti"> label="Cara memuat" items={[{ id: "gabung", label: "Gabungkan" }, { id: "ganti", label: "Ganti semua" }]} value={mode} onChange={setMode} />
-                <p className="dw-faint text-[13px]">
-                  {mode === "gabung"
-                    ? "Barang dengan kode sama diperbarui nama, kategori, dan harganya. Stok lama tetap. Kode baru ditambahkan."
-                    : `Seluruh katalog (${data.barang.length} barang) diganti isi file. Daftar belanja untuk barang yang hilang ikut dihapus.`}
-                </p>
-              </section>
-            </>
-          )}
-        </motion.div>
       )}
     </Sheet>
   );

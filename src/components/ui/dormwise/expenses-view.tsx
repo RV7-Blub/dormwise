@@ -1,17 +1,15 @@
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Download, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import {
   angka,
   hariBerjalan,
-  keCSV,
   labelBulan,
   labelTanggal,
   perKategori,
   rupiah,
   totalDari,
   trxBulan,
-  unduh,
   type DataDormWise,
   type Transaksi,
 } from "@/lib/dormwise";
@@ -46,12 +44,6 @@ export function ExpensesView({ data, onBulan, onCatat, onHapus, toast }: {
   const hari = rentang === "bulan" ? hariBerjalan(ym) : 0;
   const buka = data.transaksi.find((t) => t.id === bukaId) ?? null;
 
-  const ekspor = () => {
-    const nama = rentang === "bulan" ? `dormwise-${ym}.csv` : "dormwise-semua.csv";
-    unduh(nama, keCSV([...shown].reverse()), "text/csv");
-    toast(`Diekspor: ${nama} (${shown.length} transaksi)`);
-  };
-
   return (
     <div className="flex flex-col gap-4">
       <StatStrip items={[
@@ -66,7 +58,6 @@ export function ExpensesView({ data, onBulan, onCatat, onHapus, toast }: {
           <Segmented<"bulan" | "semua"> label="Rentang" items={[{ id: "bulan", label: "Bulan aktif" }, { id: "semua", label: "Semua bulan" }]} value={rentang} onChange={(r) => { setRentang(r); setBatas(60); }} />
           {rentang === "bulan" && <MonthNav value={ym} onChange={onBulan} />}
           <div className="ml-auto flex gap-2 max-sm:w-full">
-            <button type="button" className="dw-btn max-sm:flex-1" onClick={ekspor} disabled={!shown.length}><Download size={16} aria-hidden="true" />Ekspor CSV</button>
             <button type="button" className="dw-btn dw-btn-ink max-sm:flex-1" onClick={onCatat}><Plus size={16} aria-hidden="true" />Catat</button>
           </div>
         </div>

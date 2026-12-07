@@ -46,6 +46,7 @@ import { StockView } from "./dormwise/stock-view";
 import { ShoppingView } from "./dormwise/shopping-view";
 import { SettingsView } from "./dormwise/settings-view";
 import { GateView } from "./dormwise/gate-view";
+import { ImportSheet } from "./dormwise/import-sheet";
 import type { CatatAwal, ToastTone, View } from "./dormwise/types";
 
 export interface DormWiseDashboardProps {
@@ -71,6 +72,8 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
   useLiquidGlass(rootRef);
   const [view, setView] = useState<View>("ringkasan");
   const [catat, setCatat] = useState<CatatAwal | null>(null);
+  const [impor, setImpor] = useState(false);
+  const tutupImpor = useCallback(() => setImpor(false), []);
   const [bell, setBell] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; text: string; tone: ToastTone }[]>([]);
 
@@ -281,7 +284,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
 
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={view} exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}>
-                {view === "ringkasan" && <DashboardView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onGo={go} onCatat={() => setCatat({ mode: "lain" })} toast={toast} />}
+                {view === "ringkasan" && <DashboardView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onGo={go} onCatat={() => setCatat({ mode: "lain" })} onImpor={() => setImpor(true)} />}
                 {view === "pengeluaran" && <ExpensesView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onCatat={() => setCatat({ mode: "lain" })} onHapus={aksi.hapusTransaksi} toast={toast} />}
                 {view === "stok" && <StockView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
                 {view === "belanja" && <ShoppingView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
@@ -291,6 +294,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
           </main>
         </div>
 
+        <ImportSheet open={impor} data={data} aksi={aksi} onClose={tutupImpor} toast={toast} />
         <ExpenseSheet awal={catat} data={data} onClose={() => setCatat(null)} onBeli={aksi.catatPembelian} onLain={aksi.catatLain} toast={toast} />
 
         <AnimatePresence>

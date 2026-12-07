@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Database, DoorOpen, Download, RotateCcw, Trash2, TriangleAlert, Upload } from "lucide-react";
+import { Database, DoorOpen, FileJson, FileSpreadsheet, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import {
   angka,
   bulanValid,
   cekTeks,
+  keCSV,
+  keTSV,
   labelBulan,
   rupiah,
+  trxBulan,
   unduh,
   uraikanAngka,
-  validasiCadangan,
   type DataDormWise,
+  type Transaksi,
   type Palet,
   type Tema,
 } from "@/lib/dormwise";
@@ -18,7 +21,7 @@ import type { AksiDormWise } from "@/hooks/use-dormwise";
 import { CALM, Card, ConfirmButton, Field, INPUT, PalettePicker, Row, Segmented } from "./primitives";
 import type { ToastFn } from "./types";
 
-/** Menu 1 (anggaran & bulan aktif), tampilan, dan menu 9 (simpan / cadangan data). */
+/** Menu 1 (anggaran & bulan aktif), tampilan, dan menu 9 (simpan / ekspor data). Impor ada di Ringkasan. */
 export function SettingsView({ data, aksi, gagalSimpan, onTema, onPalet, toast }: {
   data: DataDormWise;
   aksi: AksiDormWise;
@@ -46,20 +49,26 @@ export function SettingsView({ data, aksi, gagalSimpan, onTema, onPalet, toast }
     toast("Pengaturan disimpan");
   };
 
-  const fileRef = useRef<HTMLInputElement>(null);
-  const impor = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    file.text().then((t) => {
-      let obj: unknown;
-      try { obj = JSON.parse(t); } catch { toast("File bukan cadangan DormWise (JSON tidak valid)", "warn"); return; }
-      const d = validasiCadangan(obj);
-      if (!d) { toast("Format cadangan tidak dikenali", "warn"); return; }
-      aksi.gantiSemua(d);
-      toast(`Cadangan dipulihkan: ${d.barang.length} barang, ${d.transaksi.length} transaksi`);
-    }).catch(() => toast("File tidak bisa dibaca", "warn"));
-  };
+  const trxAktif = trxBulan(data.transaksi, p.bulanAktif);
+  const urutTanggal = (l: Transaksi[]) => [...l].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  const ekspor: { id: string; icon: typeof FileJson; judul: string; desc: string; jumlah: number; jalan: () => void }[] = [
+    {
+      id: "json", icon: FileJson, judul: "Cadangan lengkap (.json)", desc: "Semua data. Bisa dipulihkan lewat Impor file di Ringkasan.", jumlah: 1,
+      jalan: () => { unduh(`dormwise-cadangan-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), "application/json"); toast("Cadangan diekspor"); },
+    },
+    {
+      id: "csv-bulan", icon: FileSpreadsheet, judul: `Pengeluaran ${labelBulan(p.bulanAktif)} (.csv)`, desc: `${angka(trxAktif.length)} transaksi di bulan aktif`, jumlah: trxAktif.length,
+      jalan: () => { unduh(`dormwise-${p.bulanAktif}.csv`, keCSV(urutTanggal(trxAktif)), "text/csv"); toast(`Diekspor: dormwise-${p.bulanAktif}.csv (${trxAktif.length} transaksi)`); },
+    },
+    {
+      id: "csv-semua", icon: FileSpreadsheet, judul: "Semua pengeluaran (.csv)", desc: `${angka(data.transaksi.length)} transaksi sejak awal pencatatan`, jumlah: data.transaksi.length,
+      jalan: () => { unduh("dormwise-semua.csv", keCSV(urutTanggal(data.transaksi)), "text/csv"); toast(`Diekspor: dormwise-semua.csv (${data.transaksi.length} transaksi)`); },
+    },
+    {
+      id: "tsv", icon: FileSpreadsheet, judul: "Katalog barang (.tsv)", desc: `${angka(data.barang.length)} barang, bisa dibuka di Excel`, jumlah: data.barang.length,
+      jalan: () => { unduh("katalog-dormwise.tsv", keTSV(data.barang), "text/tab-separated-values"); toast("Katalog diekspor ke katalog-dormwise.tsv"); },
+    },
+  ];
 
   return (
     <div className="grid gap-4 pb-2 xl:grid-cols-2">
@@ -99,23 +108,36 @@ export function SettingsView({ data, aksi, gagalSimpan, onTema, onPalet, toast }
             {angka(data.barang.length)} barang · {angka(data.transaksi.length)} transaksi · {angka(data.belanja.length)} item belanja
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="dw-btn" onClick={() => { unduh(`dormwise-cadangan-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), "application/json"); toast("Cadangan diekspor"); }}>
-            <Download size={16} aria-hidden="true" />Ekspor cadangan (.json)
-          </button>
-          <input ref={fileRef} type="file" accept=".json,application/json" className="sr-only" onChange={impor} tabIndex={-1} aria-hidden="true" />
-          <button type="button" className="dw-btn" onClick={() => fileRef.current?.click()}><Upload size={16} aria-hidden="true" />Pulihkan dari cadangan</button>
-          <ConfirmButton className="dw-btn" confirmLabel="Ganti semua data? Klik lagi" onConfirm={() => { aksi.muatContoh(); toast("Data contoh dimuat"); }}>
-            <RotateCcw size={16} aria-hidden="true" />Muat data contoh
-          </ConfirmButton>
-          <ConfirmButton className="dw-btn" confirmLabel="Hapus permanen? Klik lagi" onConfirm={() => { aksi.hapusSemua(); toast("Semua barang, transaksi, dan daftar belanja dihapus"); }}>
-            <Trash2 size={16} aria-hidden="true" />Hapus semua data
-          </ConfirmButton>
-          <ConfirmButton className="dw-btn" confirmLabel="Hapus data & kembali? Klik lagi" onConfirm={aksi.keGerbang}>
-            <DoorOpen size={16} aria-hidden="true" />Kembali ke layar awal
-          </ConfirmButton>
-        </div>
-        <p className="dw-faint text-[12.5px]">Memulihkan cadangan atau memuat data contoh akan mengganti data yang sekarang. Ekspor cadangan dulu kalau ragu.</p>
+        <section aria-labelledby="dw-set-ekspor" className="grid gap-2.5 border-t border-[var(--dw-line)] pt-4">
+          <h3 id="dw-set-ekspor" className="text-[14px] font-semibold">Ekspor</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {ekspor.map((x) => (
+              <button key={x.id} type="button" disabled={!x.jumlah} onClick={x.jalan}
+                className="dw-well flex min-w-0 items-center gap-3 rounded-[16px] p-3 text-left transition-[filter,opacity] hover:brightness-[.97] disabled:opacity-50">
+                <span className="grid h-10 w-10 flex-none place-items-center rounded-[12px] bg-[var(--dw-glass-2)]"><x.icon size={18} aria-hidden="true" /></span>
+                <span className="grid min-w-0">
+                  <b className="truncate text-[14px] font-semibold">{x.judul}</b>
+                  <span className="dw-muted truncate text-[12.5px]">{x.desc}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+        <section aria-labelledby="dw-set-kelola" className="grid gap-2.5 border-t border-[var(--dw-line)] pt-4">
+          <h3 id="dw-set-kelola" className="text-[14px] font-semibold">Kelola data</h3>
+          <div className="flex flex-wrap gap-2">
+            <ConfirmButton className="dw-btn" confirmLabel="Ganti semua data? Klik lagi" onConfirm={() => { aksi.muatContoh(); toast("Data contoh dimuat"); }}>
+              <RotateCcw size={16} aria-hidden="true" />Muat data contoh
+            </ConfirmButton>
+            <ConfirmButton className="dw-btn" confirmLabel="Hapus permanen? Klik lagi" onConfirm={() => { aksi.hapusSemua(); toast("Semua barang, transaksi, dan daftar belanja dihapus"); }}>
+              <Trash2 size={16} aria-hidden="true" />Hapus semua data
+            </ConfirmButton>
+            <ConfirmButton className="dw-btn" confirmLabel="Hapus data & kembali? Klik lagi" onConfirm={aksi.keGerbang}>
+              <DoorOpen size={16} aria-hidden="true" />Kembali ke layar awal
+            </ConfirmButton>
+          </div>
+          <p className="dw-faint text-[12.5px]">Memuat data contoh akan mengganti data yang sekarang. Ekspor cadangan dulu kalau ragu.</p>
+        </section>
       </Card>
 
       <AnimatePresence>

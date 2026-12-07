@@ -22,11 +22,11 @@ Setiap push ke `main` otomatis dibangun dan diterbitkan ke GitHub Pages lewat `.
 
 | Halaman | Isi | Menu di versi C |
 |---------|-----|-----------------|
-| Ringkasan | Angka utama, gauge pemakaian anggaran, grafik per bulan, kalender harian, donat kategori, barang terfavorit, statistik | 6, 7 |
-| Pengeluaran | Riwayat per bulan atau semua bulan, filter kategori, pencarian, hapus transaksi, ekspor CSV | 3, 5 |
-| Stok | Tambah, ubah, hapus, cari (biner per kode, linear per kata kunci), urutkan, catat pemakaian, muat katalog TSV, ekspor TSV | 2, 4, 8 |
+| Ringkasan | Angka utama, gauge pemakaian anggaran, grafik per bulan, kalender harian, donat kategori, barang terfavorit, statistik, **impor file** (cadangan `.json` atau katalog `.xlsx`/`.tsv`) | 6, 7, 8 |
+| Pengeluaran | Riwayat per bulan atau semua bulan, filter kategori, pencarian, hapus transaksi | 3, 5 |
+| Stok | Tambah, ubah, hapus, cari (biner per kode, linear per kata kunci), urutkan, catat pemakaian | 2, 4 |
 | Belanja | Daftar belanja dengan perkiraan biaya vs sisa anggaran, isi otomatis dari stok menipis, beli dari daftar | 10 |
-| Pengaturan | Anggaran bulanan, bulan aktif, nama, tema terang/gelap, 4 palet warna, cadangan data | 1, 9 |
+| Pengaturan | Anggaran bulanan, bulan aktif, nama, tema terang/gelap, 4 palet warna, **ekspor** (cadangan `.json`, pengeluaran `.csv`, katalog `.tsv`), kelola data | 1, 9 |
 
 ## Fitur dari versi C yang dipertahankan
 
@@ -38,7 +38,7 @@ Setiap push ke `main` otomatis dibangun dan diterbitkan ke GitHub Pages lewat `.
 
 ## Penyimpanan data
 
-Data disimpan otomatis di `localStorage` browser dan tidak dikirim ke server mana pun. Gunakan **Pengaturan → Ekspor cadangan** untuk menyimpan file `.json`, dan **Pulihkan dari cadangan** untuk memuatnya lagi.
+Data disimpan otomatis di `localStorage` browser dan tidak dikirim ke server mana pun. Gunakan **Pengaturan → Ekspor → Cadangan lengkap** untuk menyimpan file `.json`, dan **Ringkasan → Impor file** untuk memuatnya lagi.
 
 Saat pertama dibuka, aplikasi berisi data contoh 12 bulan supaya grafik langsung terisi. Hapus lewat **Pengaturan → Hapus semua data**.
 

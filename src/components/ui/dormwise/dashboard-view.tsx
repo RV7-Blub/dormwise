@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react";
-import { ArrowRight, Clock, Download, Plus } from "lucide-react";
+import { ArrowRight, Clock, Plus, Upload } from "lucide-react";
 import {
   HARI_PENDEK,
   BULAN_PENDEK,
@@ -12,7 +12,6 @@ import {
   hariIni,
   hariKe,
   jumlahHari,
-  keCSV,
   labelBulan,
   labelTanggal,
   pad,
@@ -27,12 +26,11 @@ import {
   statusAnggaran,
   totalDari,
   trxBulan,
-  unduh,
   type DataDormWise,
   type Transaksi,
 } from "@/lib/dormwise";
 import { CALM, Count, Delta, EXPO, IN_OUT, InfoDot, Land, MonthNav, Segmented, Thumb, useSize } from "./primitives";
-import type { ToastFn, View } from "./types";
+import type { View } from "./types";
 
 const fillY = (v: number, max: number) => (1 - Math.min(1, max > 0 ? v / max : 0)) * 100;
 
@@ -547,7 +545,7 @@ function StatsCard({ list, ym }: { list: Transaksi[]; ym: string }) {
 }
 
 /* ── halaman ringkasan ──────────────────────────────────────────────────── */
-export function DashboardView({ data, onBulan, onGo, onCatat, toast }: { data: DataDormWise; onBulan: (ym: string) => void; onGo: (v: View) => void; onCatat: () => void; toast: ToastFn }) {
+export function DashboardView({ data, onBulan, onGo, onCatat, onImpor }: { data: DataDormWise; onBulan: (ym: string) => void; onGo: (v: View) => void; onCatat: () => void; onImpor: () => void }) {
   const p = data.pengaturan;
   const ym = p.bulanAktif;
   const prevYm = geserBulan(ym, -1);
@@ -569,11 +567,6 @@ export function DashboardView({ data, onBulan, onGo, onCatat, toast }: { data: D
   const harian = perHari(data.transaksi, ym);
   const last10 = harian.slice(Math.max(0, (hb || harian.length) - 10), hb || harian.length);
 
-  const ekspor = () => {
-    unduh(`dormwise-${ym}.csv`, keCSV([...list].sort((a, b) => a.tanggal.localeCompare(b.tanggal))), "text/csv");
-    toast(`Diekspor: dormwise-${ym}.csv (${list.length} transaksi)`);
-  };
-
   return (
     <div className="flex flex-col gap-4">
       <motion.div className="flex flex-wrap items-center justify-between gap-2.5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15 }}>
@@ -583,7 +576,7 @@ export function DashboardView({ data, onBulan, onGo, onCatat, toast }: { data: D
           {berjalan ? `Hari ke-${hb} dari ${jumlahHari(ym)}` : ym > bulanIni() ? "Bulan yang akan datang" : "Bulan sudah lewat"}
         </p>
         <div className="flex gap-2 max-sm:w-full">
-          <button type="button" className="dw-btn max-sm:flex-1" onClick={ekspor}><Download size={16} aria-hidden="true" />Ekspor CSV</button>
+          <button type="button" className="dw-btn max-sm:flex-1" onClick={onImpor}><Upload size={16} aria-hidden="true" />Impor file</button>
           <button type="button" className="dw-btn dw-btn-ink max-sm:flex-1" onClick={onCatat}><Plus size={16} aria-hidden="true" />Catat pengeluaran</button>
         </div>
       </motion.div>
