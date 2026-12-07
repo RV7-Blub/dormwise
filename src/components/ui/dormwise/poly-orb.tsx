@@ -18,7 +18,9 @@ import {
      bintang lembut → tetes → semanggi),
    - mengembang dan condong ke arah pointer saat di-hover,
    - bisa diseret; memanjang searah gerakan, lalu saat dilepas mengalir
-     pelan kembali ke tempatnya.
+     pelan kembali ke tempatnya. Kalau dilepas jauh, ujung belakangnya
+     tertinggal dan memanjang seperti air (leher menipis sampai hampir
+     putus), lalu tertarik kembali menyatu dengan badannya.
    Murni hiasan: tidak bisa difokus, tidak membawa arti, disembunyikan dari
    pembaca layar, dan tidak menggeser layout (hanya transform).
    ========================================================================= */
@@ -51,24 +53,113 @@ const WUJUD: ((t: number) => number)[] = [
   (t) => 0.82 + 0.18 * Math.cos(3 * t),
 ];
 
-/** Kontur tertutup yang halus (Catmull-Rom → kurva Bézier kubik), dalam px. */
-function kontur(r: number[]) {
-  const p = r.map((v, i) => [C + Math.cos(SUDUT[i]!) * v, C + Math.sin(SUDUT[i]!) * v] as const);
-  const at = (i: number) => p[(i + N) % N]!;
-  const f = (n: number) => n.toFixed(2);
+type Titik = readonly [number, number];
+const EKSTRA = 70; // ruang tambahan di sekeliling lapisan kaca agar ekor panjang ikut terbias
+
+/** Kontur tertutup yang halus (Catmull-Rom → kurva Bézier kubik) melalui titik-titik relatif pusat. */
+function kontur(p: Titik[], pusat = C) {
+  const n = p.length;
+  const at = (i: number) => p[(i + n) % n]!;
+  const f = (v: number) => (v + pusat).toFixed(2);
   let d = `M${f(at(0)[0])} ${f(at(0)[1])}`;
-  for (let i = 0; i < N; i++) {
+  for (let i = 0; i < n; i++) {
     const [x0, y0] = at(i - 1), [x1, y1] = at(i), [x2, y2] = at(i + 1), [x3, y3] = at(i + 2);
     d += `C${f(x1 + (x2 - x0) / 6)} ${f(y1 + (y2 - y0) / 6)} ${f(x2 - (x3 - x1) / 6)} ${f(y2 - (y3 - y1) / 6)} ${f(x2)} ${f(y2)}`;
   }
   return `${d}Z`;
 }
 
-/** Tetes air yang lepas dari objek saat diseret jauh atau cepat. */
-interface Tetes { id: number; x0: number; y0: number; x1: number; y1: number; size: number; sudut: number; dur: number }
-const JARAK_PECAH = 110; // px dari posisi asal sebelum mulai meneteskan
-const LAJU_PECAH = 1500; // px/detik: seretan secepat ini selalu meneteskan
-const MAKS_TETES = 16;
+const klem = (v: number) => Math.max(0, Math.min(1, v));
+/** Transisi halus 0→1 antara a dan b. */
+const halus = (a: number, b: number, u: number) => { const t = klem((u - a) / (b - a)); return t * t * (3 - 2 * t); };
+const PUTAR = Math.PI * 2;
+const sudutPositif = (a: number) => ((a % PUTAR) + PUTAR) % PUTAR;
+
+/* ── ekor air ────────────────────────────────────────────────────────────
+   Saat dilepas jauh, sisi belakang objek tertinggal: tepinya memanjang jadi
+   leher yang makin tipis dengan ujung membulat (seperti tetes yang hampir
+   lepas), lalu tertarik kembali. Ekor adalah bagian dari kontur yang sama,
+   jadi kaca, kilau, pelangi, dan bayangan ikut membentuknya. */
+const JARAK_EKOR = 80; // px dari asal: dilepas lebih jauh dari ini → ekor memanjang
+
+/** Sudut (relatif ke arah ekor) dari ujung/sudut kepala terdekat di kanan dan kiri.
+    Dicari puncak lokal jari-jari yang cukup menonjol; kalau tidak ada (bentuk bulat)
+    atau ujungnya tepat menghadap ekor, dipakai lebar bawaan. */
+function sudutPangkal(rs: number[], arah: number): [number, number] {
+  const BAWAAN = 0.7, MIN = 0.4, MAKS = 1.3;
+  let plus = Infinity, min = Infinity;
+  for (let i = 0; i < N; i++) {
+    const r = rs[i]!;
+    if (r < rs[(i + N - 1) % N]! || r < rs[(i + 1) % N]!) continue; // bukan puncak
+    let lembah = r;
+    for (let j = 2; j <= 5; j++) lembah = Math.min(lembah, rs[(i + j) % N]!, rs[(i + N - j) % N]!);
+    if (r - lembah < R * 0.025) continue; // terlalu landai, bukan sudut sungguhan
+    let rel = sudutPositif(SUDUT[i]! - arah);
+    if (rel > Math.PI) rel -= PUTAR;
+    if (rel > 0.15 && rel < plus) plus = rel;
+    if (rel < -0.15 && -rel < min) min = -rel;
+  }
+  const pas = (v: number) => (v <= MAKS ? Math.max(MIN, v) : BAWAAN);
+  return [pas(plus), pas(min)];
+}
+
+/** Titik kontur badan (polar) ditambah ekor ke arah `arah` sepanjang `ekor` (0..1). */
+function titikBentuk(rs: number[], ekor: number, arah: number): Titik[] {
+  const polar = (t: number, r: number): Titik => [Math.cos(t) * r, Math.sin(t) * r];
+  // jari-jari badan di sudut sembarang (interpolasi linear antar titik)
+  const rDi = (t: number) => {
+    const u = (sudutPositif(t) / PUTAR) * N;
+    const i = Math.floor(u) % N, j = (i + 1) % N;
+    return rs[i]! + (rs[j]! - rs[i]!) * (u - Math.floor(u));
+  };
+  if (ekor < 0.01) {
+    // memantul balik setelah ekor kembali: sedikit gepeng/menonjol sepanjang sumbu ekor
+    const g = ekor < 0 ? ekor * 0.45 : 0;
+    return rs.map((r, i) => polar(SUDUT[i]!, r * (1 + g * Math.cos(2 * (SUDUT[i]! - arah)))));
+  }
+  const tumbuh = halus(0, 0.25, ekor);
+  // pangkal leher menempel pas di "sudut" kanan & kiri kepala pada sisi ekor
+  // (kotak → dua sudutnya, bintang/bunga → dua ujung yang mengapit), bulat → lebar bawaan
+  const [pasPlus, pasMin] = sudutPangkal(rs, arah);
+  const alfaPlus = (0.7 + (pasPlus - 0.7) * tumbuh) * tumbuh * (1 - 0.15 * ekor);
+  const alfaMin = (0.7 + (pasMin - 0.7) * tumbuh) * tumbuh * (1 - 0.15 * ekor);
+  const rb = R * (0.4 - 0.06 * ekor) * tumbuh; // jari-jari ujung yang membulat
+  const panjang = R * 1.75 * ekor; // panjang leher dari tepi badan
+  const beta = 1.3 - 0.55 * ekor; // makin kecil → leher makin tipis (tetap tebal, ±11px saat paling tipis)
+  const ux = Math.cos(arah), uy = Math.sin(arah);
+  const rTepi = rDi(arah);
+  const bx = ux * (rTepi + panjang + rb * Math.cos(beta)), by = uy * (rTepi + panjang + rb * Math.cos(beta));
+
+  // badan: dari sisi +α memutar sampai sisi −α (bagian pangkal ekor dilewati)
+  const badan: Titik[] = [polar(arah + alfaPlus, rDi(arah + alfaPlus))];
+  SUDUT.map((t, i) => ({ rel: sudutPositif(t - arah), i }))
+    .filter((q) => q.rel > alfaPlus + 0.02 && q.rel < PUTAR - alfaMin - 0.02)
+    .sort((a, b) => a.rel - b.rel)
+    .forEach((q) => badan.push(polar(SUDUT[q.i]!, rs[q.i]!)));
+  const pMin = polar(arah - alfaMin, rDi(arah - alfaMin));
+  const pPlus = badan[0]!;
+
+  const bulat = (a: number): Titik => [bx + Math.cos(a) * rb, by + Math.sin(a) * rb];
+  const qMin = bulat(arah + Math.PI + beta);
+  const qPlus = bulat(arah + Math.PI - beta);
+  const h1 = panjang * 0.55 + 1, h2 = panjang * 0.4 + 1;
+  const bezier = (a: Titik, c1: Titik, c2: Titik, b: Titik, t: number): Titik => {
+    const m = 1 - t;
+    return [
+      m * m * m * a[0] + 3 * m * m * t * c1[0] + 3 * m * t * t * c2[0] + t * t * t * b[0],
+      m * m * m * a[1] + 3 * m * m * t * c1[1] + 3 * m * t * t * c2[1] + t * t * t * b[1],
+    ];
+  };
+  const ekorTitik: Titik[] = [pMin];
+  // leher sisi −: dari badan ke ujung, kendali searah sumbu → menyempit lalu mekar jadi bulatan
+  for (let i = 1; i <= 5; i++) ekorTitik.push(bezier(pMin, [pMin[0] + ux * h1, pMin[1] + uy * h1], [qMin[0] - ux * h2, qMin[1] - uy * h2], qMin, i / 5));
+  // ujung membulat: memutar dari belakang sisi − lewat depan ke belakang sisi +
+  const a0 = arah + Math.PI + beta, a1 = arah + 3 * Math.PI - beta;
+  for (let i = 1; i < 12; i++) ekorTitik.push(bulat(a0 + ((a1 - a0) * i) / 12));
+  // leher sisi +: kembali ke badan
+  for (let i = 0; i < 5; i++) ekorTitik.push(bezier(qPlus, [qPlus[0] - ux * h2, qPlus[1] - uy * h2], [pPlus[0] + ux * h1, pPlus[1] + uy * h1], pPlus, i / 5));
+  return [...badan, ...ekorTitik];
+}
 
 /** Pegas pulang: sangat pelan dan mengalir (±5 detik), sedikit melewati lalu mengendap. */
 const PULANG = { type: "spring", stiffness: 3.4, damping: 4.4, mass: 2.6, restDelta: 0.2 } as const;
@@ -97,23 +188,28 @@ export function PolyOrb({ batas }: { batas?: RefObject<HTMLElement | null> }) {
   const vy = useVelocity(y);
   const angkat = useSpring(0, { stiffness: 180, damping: 22 }); // 0 = diam, 1 = terangkat
 
+  // ekor air: panjang (0..1, negatif = memantul balik) dan arahnya (menjauhi rumah)
+  const ekor = useMotionValue(0);
+  const arahEkor = useRef(0);
+
   const dasar = (vp: number, vr: number) => {
     const f = WUJUD[target.current]!;
     return SUDUT.map((t, i) => dari.current[i]! + (f(t - vr) - dari.current[i]!) * vp);
   };
-  const d = useTransform([p, rot, amp, lx, ly, vx, vy] as MotionValue<number>[], (v: number[]) => {
-    const [vp = 1, vr = 0, va = 1, ox = 0, oy = 0, kx = 0, ky = 0] = v;
+  const titik = useTransform([p, rot, amp, lx, ly, vx, vy, ekor] as MotionValue<number>[], (v: number[]) => {
+    const [vp = 1, vr = 0, va = 1, ox = 0, oy = 0, kx = 0, ky = 0, ek = 0] = v;
     // cairan memanjang searah gerakan dan menipis di sisi lainnya
-    const e = reduce ? 0 : Math.min(Math.hypot(kx, ky) / 2400, 0.24);
+    const mulur = reduce ? 0 : Math.min(Math.hypot(kx, ky) / 2400, 0.24);
     const arah = Math.atan2(ky, kx);
-    return kontur(
-      dasar(vp, vr).map((b, i) => {
-        const t = SUDUT[i]!;
-        return R * (1 - va * (1 - b)) * (1 + e * Math.cos(2 * (t - arah))) + ox * Math.cos(t) + oy * Math.sin(t);
-      }),
-    );
+    const rs = dasar(vp, vr).map((b, i) => {
+      const t = SUDUT[i]!;
+      return R * (1 - va * (1 - b)) * (1 + mulur * Math.cos(2 * (t - arah))) + ox * Math.cos(t) + oy * Math.sin(t);
+    });
+    return titikBentuk(rs, ek, arahEkor.current);
   });
-  const klip = useTransform(d, (v) => `path('${v}')`);
+  const d = useTransform(titik, (t) => kontur(t));
+  // lapisan kaca dibuat lebih lebar (EKSTRA) supaya ekor yang keluar kanvas tetap terbias
+  const klip = useTransform(titik, (t) => `path('${kontur(t, C + EKSTRA)}')`);
   const skala = useTransform([tekan, angkat] as MotionValue<number>[], (v: number[]) => (v[0] ?? 1) * (1 + 0.08 * (v[1] ?? 0)));
   // bayangan memakai kontur yang sama (ikut berubah wujud), digepengkan ke "lantai";
   // makin jauh, lebar, buram, dan samar saat objek terangkat; condong berlawanan arah pointer
@@ -154,6 +250,9 @@ export function PolyOrb({ batas }: { batas?: RefObject<HTMLElement | null> }) {
 
   const mulaiSeret = () => {
     pulang.current.forEach((a) => a.stop());
+    // ditangkap lagi saat ekor masih panjang: ekor langsung tertarik kembali
+    gerakEkor.current?.stop();
+    if (ekor.get() !== 0) gerakEkor.current = animate(ekor, 0, { type: "spring", stiffness: 60, damping: 9 });
     diseret.current = true;
     setMelayang(true);
     lx.set(0); ly.set(0); amp.set(1.15); tekan.set(1);
@@ -167,88 +266,43 @@ export function PolyOrb({ batas }: { batas?: RefObject<HTMLElement | null> }) {
     if (reduce) {
       pulang.current = [animate(x, 0, { duration: 0.2 }), animate(y, 0, { duration: 0.2 })];
     } else {
+      if (Math.hypot(x.get(), y.get()) > JARAK_EKOR) ulurEkor();
       pulang.current = [animate(x, 0, PULANG), animate(y, 0, PULANG)];
     }
     Promise.all(pulang.current).then(selesai, selesai);
   };
 
-  /* ── tetes air ───────────────────────────────────────────────────────────
-     Seperti air yang ditarik: makin jauh dari asal dan makin cepat diseret,
-     makin sering butiran kecil lepas dari sisi belakang (berlawanan arah gerak).
-     Butiran membawa sebagian kecepatan objek, lalu melambat, turun sedikit
-     karena gravitasi, mengecil, dan menguap. */
-  const [tetes, setTetes] = useState<Tetes[]>([]);
-  const nomor = useRef(0);
-  const terakhir = useRef(0);
-  const jejak = useRef({ x: 0, y: 0, t: 0, kx: 0, ky: 0 }); // posisi & kecepatan terhalus (px/detik)
-  useEffect(() => {
-    if (reduce) return;
-    const cek = () => {
-      const px = x.get(), py = y.get();
-      const kini = performance.now();
-      const j = jejak.current;
-      const dt = (kini - j.t) / 1000;
-      if (dt > 0.004 && dt < 0.25) {
-        // kecepatan dihaluskan supaya tidak melonjak karena satu gerakan kecil
-        j.kx += ((px - j.x) / dt - j.kx) * 0.35;
-        j.ky += ((py - j.y) / dt - j.ky) * 0.35;
-      } else if (dt >= 0.25) { j.kx = 0; j.ky = 0; }
-      if (dt > 0.004 || dt < 0) { j.x = px; j.y = py; j.t = kini; }
-      if (!diseret.current) return;
-      const kx = j.kx, ky = j.ky;
-      const laju = Math.hypot(kx, ky);
-      const jauh = Math.hypot(px, py);
-      if (laju < 220 || (jauh < JARAK_PECAH && laju < LAJU_PECAH)) return;
-      // makin jauh/cepat → jeda antartetes makin pendek
-      const tarik = Math.min(1, Math.max(0, (jauh - JARAK_PECAH) / 260) + Math.max(0, (laju - 600) / 2400));
-      const jeda = 150 - tarik * 105;
-      if (kini - terakhir.current < jeda) return;
-      terakhir.current = kini;
-      const ux = kx / laju, uy = ky / laju;
-      const geser = (Math.random() - 0.5) * R * 0.9; // tersebar di sepanjang sisi belakang
-      const x0 = px - ux * R * 0.85 - uy * geser;
-      const y0 = py - uy * R * 0.85 + ux * geser;
-      const bawa = 0.1 + Math.random() * 0.08; // bagian kecepatan yang terbawa butiran
-      const t = {
-        id: ++nomor.current,
-        x0, y0,
-        x1: x0 + kx * bawa + (Math.random() - 0.5) * 10,
-        y1: y0 + ky * bawa + 26 + Math.random() * 22, // gravitasi
-        size: 4 + Math.random() * 4 + tarik * 5,
-        sudut: (Math.atan2(uy, ux) * 180) / Math.PI,
-        dur: 0.9 + Math.random() * 0.6,
-      };
-      setTetes((l) => [...l.slice(-(MAKS_TETES - 1)), t]);
-    };
-    const a = x.on("change", cek);
-    const b = y.on("change", cek);
-    return () => { a(); b(); };
-  }, [reduce, x, y]);
-  const buang = (id: number) => setTetes((l) => l.filter((t) => t.id !== id));
+  /* ── ekor: memanjang perlahan sampai hampir putus, lalu tertarik kembali ── */
+  const gerakEkor = useRef<AnimationPlaybackControls | null>(null);
+  const ulurEkor = () => {
+    gerakEkor.current?.stop();
+    arahEkor.current = Math.atan2(y.get(), x.get()); // sisi yang menjauhi rumah tertinggal di belakang
+    // memanjang pelan seperti air yang ditarik, tertahan sebentar di titik paling tipis…
+    gerakEkor.current = animate(ekor, [ekor.get(), 0.82, 1, 1], {
+      duration: 2.6,
+      times: [0, 0.55, 0.85, 1],
+      ease: ["easeOut", "easeInOut", "linear"],
+      onComplete: () => {
+        // …lalu tegangan permukaan menariknya kembali; badan bergoyang pelan
+        gerakEkor.current = animate(ekor, 0, { type: "spring", stiffness: 14, damping: 2.6, mass: 1.2 });
+        animate(tekan, [1, 1.05, 0.97, 1.02, 1], { duration: 1.9, times: [0, 0.25, 0.5, 0.75, 1], ease: "easeInOut" });
+      },
+    });
+  };
 
   // sentuhan: setelah jari lepas tanpa menyeret, kembali tenang
   const lepas = useRef(0);
-  useEffect(() => () => { window.clearTimeout(lepas.current); pulang.current.forEach((a) => a.stop()); }, []);
+  useEffect(() => () => {
+    window.clearTimeout(lepas.current);
+    pulang.current.forEach((a) => a.stop());
+    gerakEkor.current?.stop();
+  }, []);
   const naik = (e: ReactPointerEvent<HTMLSpanElement>) => {
     if (e.pointerType !== "mouse") lepas.current = window.setTimeout(keluar, 350);
   };
 
   return (
-    <span aria-hidden="true" className="relative inline-block h-[52px] w-[52px] flex-none" style={{ zIndex: melayang || tetes.length ? 60 : undefined }}>
-    {/* lapisan tetes: diam di tempat (tidak ikut transform objek) */}
-    <span className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0">
-      {tetes.map((t) => (
-        <motion.span
-          key={t.id}
-          className="dw-tetes absolute"
-          style={{ width: t.size, height: t.size, marginLeft: -t.size / 2, marginTop: -t.size / 2, rotate: t.sudut }}
-          initial={{ x: t.x0, y: t.y0, scaleX: 1.7, scaleY: 0.75, opacity: 1 }}
-          animate={{ x: t.x1, y: t.y1, scaleX: [1.7, 0.9, 1, 0.2], scaleY: [0.75, 1.1, 1, 0.2], opacity: [1, 1, 0.9, 0] }}
-          transition={{ duration: t.dur, ease: [0.22, 1, 0.36, 1], times: [0, 0.18, 0.6, 1] }}
-          onAnimationComplete={() => buang(t.id)}
-        />
-      ))}
-    </span>
+    <span aria-hidden="true" className="relative inline-block h-[52px] w-[52px] flex-none" style={{ zIndex: melayang ? 60 : undefined }}>
     <motion.span
       className="dw-poly absolute inset-0 touch-none select-none"
       data-drag={melayang ? "" : undefined}
@@ -289,7 +343,7 @@ export function PolyOrb({ batas }: { batas?: RefObject<HTMLElement | null> }) {
       </motion.svg>
       <span className="dw-poly-napas pointer-events-none absolute inset-0">
         {/* kaca: membiaskan dan memburamkan apa pun yang ada di belakangnya */}
-        <motion.span className="dw-poly-glass absolute" style={{ inset: -SISIP, clipPath: klip, scale: skala }} />
+        <motion.span className="dw-poly-glass absolute" style={{ inset: -SISIP - EKSTRA, clipPath: klip, scale: skala }} />
         <motion.svg viewBox={`0 0 ${S} ${S}`} className="absolute overflow-visible" style={{ inset: -SISIP, width: S, height: S, scale: skala }}>
           <defs>
             {/* isi kaca bening tanpa warna: hanya sedikit terang di atas */}
