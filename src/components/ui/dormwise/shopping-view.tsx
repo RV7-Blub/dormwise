@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Plus, ShoppingCart, Sparkles, TriangleAlert, X } from "lucide-react";
 import {
-  LABEL_STOK,
   angka,
   labelBulan,
+  labelStok,
   rupiah,
   statusStok,
   totalDari,
@@ -12,6 +12,7 @@ import {
   uraikanAngka,
   type DataDormWise,
 } from "@/lib/dormwise";
+import { t } from "@/lib/i18n";
 import type { AksiDormWise } from "@/hooks/use-dormwise";
 import { CALM, ConfirmButton, EmptyState, Field, INPUT, Land, Sheet, StatStrip, Stepper, Thumb } from "./primitives";
 import type { CatatAwal, ToastFn } from "./types";
@@ -30,29 +31,29 @@ export function ShoppingView({ data, aksi, onCatat, toast }: { data: DataDormWis
 
   const otomatis = () => {
     const n = aksi.tambahOtomatis();
-    toast(n ? `${n} barang stok menipis masuk daftar belanja` : "Tidak ada barang baru yang perlu dibeli");
+    toast(n ? t("{n} barang stok menipis masuk daftar belanja", { n }) : t("Tidak ada barang baru yang perlu dibeli"));
   };
 
   return (
     <div className="flex flex-col gap-4">
       <StatStrip items={[
-        { label: "Barang di daftar", value: rows.length, format: angka, meta: `${angka(rows.reduce((s, r) => s + r.jumlah, 0))} pcs total` },
-        { label: "Perkiraan biaya", value: perkiraan, format: rupiah, meta: "pakai harga acuan terbaru" },
-        { label: `Sisa anggaran ${labelBulan(ym, true)}`, value: sisa, format: rupiah, meta: "sebelum belanja" },
-        { label: "Sisa setelah belanja", value: setelah, format: rupiah, meta: setelah < 0 ? <span className="font-semibold text-[var(--dw-down)]">anggaran tidak cukup</span> : "masih cukup" },
+        { label: t("Barang di daftar"), value: rows.length, format: angka, meta: t("{n} pcs total", { n: angka(rows.reduce((s, r) => s + r.jumlah, 0)) }) },
+        { label: t("Perkiraan biaya"), value: perkiraan, format: rupiah, meta: t("pakai harga acuan terbaru") },
+        { label: t("Sisa anggaran {bulan}", { bulan: labelBulan(ym, true) }), value: sisa, format: rupiah, meta: t("sebelum belanja") },
+        { label: t("Sisa setelah belanja"), value: setelah, format: rupiah, meta: setelah < 0 ? <span className="font-semibold text-[var(--dw-down)]">{t("anggaran tidak cukup")}</span> : t("masih cukup") },
       ]} />
 
       <motion.div className="flex flex-wrap items-center gap-2" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}>
-        <button type="button" className="dw-btn dw-btn-ink" onClick={() => setTambah(true)} disabled={!data.barang.length}><Plus size={16} aria-hidden="true" />Tambah barang</button>
-        <button type="button" className="dw-btn" onClick={otomatis}><Sparkles size={16} aria-hidden="true" />Isi dari stok menipis</button>
-        {rows.length > 0 && <ConfirmButton className="dw-btn dw-btn-ghost sm:ml-auto" confirmLabel="Kosongkan semua? Klik lagi" onConfirm={() => { aksi.kosongkanBelanja(); toast("Daftar belanja dikosongkan"); }}>Kosongkan</ConfirmButton>}
+        <button type="button" className="dw-btn dw-btn-ink" onClick={() => setTambah(true)} disabled={!data.barang.length}><Plus size={16} aria-hidden="true" />{t("Tambah barang")}</button>
+        <button type="button" className="dw-btn" onClick={otomatis}><Sparkles size={16} aria-hidden="true" />{t("Isi dari stok menipis")}</button>
+        {rows.length > 0 && <ConfirmButton className="dw-btn dw-btn-ghost sm:ml-auto" confirmLabel={t("Kosongkan semua? Klik lagi")} onConfirm={() => { aksi.kosongkanBelanja(); toast(t("Daftar belanja dikosongkan")); }}>{t("Kosongkan")}</ConfirmButton>}
       </motion.div>
 
       {rows.length > 0 && setelah < 0 && (
-        <p className="dw-banner" data-s="lewat"><TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />Perkiraan belanja melebihi sisa anggaran sebesar {rupiah(-setelah)}. Pertimbangkan mengurangi jumlah atau menunda barang yang belum mendesak.</p>
+        <p className="dw-banner" data-s="lewat"><TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />{t("Perkiraan belanja melebihi sisa anggaran sebesar {uang}. Pertimbangkan mengurangi jumlah atau menunda barang yang belum mendesak.", { uang: rupiah(-setelah) })}</p>
       )}
 
-      <Land i={3} className="dw-pane overflow-hidden" label="Daftar belanja">
+      <Land i={3} className="dw-pane overflow-hidden" label={t("Daftar belanja")}>
         {rows.length ? (
           <ul className="m-0 list-none p-0">
             <AnimatePresence initial={false}>
@@ -65,16 +66,16 @@ export function ShoppingView({ data, aksi, onCatat, toast }: { data: DataDormWis
                     <span className="grid min-w-0 flex-1 basis-[180px]">
                       <b className="truncate font-semibold">{r.b.nama}</b>
                       <small className="dw-faint flex flex-wrap items-center gap-1.5 text-[12.5px]">
-                        {r.b.kode} · stok {r.b.stok}
-                        {s !== "aman" && <span className="dw-badge h-5 px-2 text-[11px]" data-s={s}>{LABEL_STOK[s]}</span>}
+                        {r.b.kode} · {t("stok {n}", { n: r.b.stok })}
+                        {s !== "aman" && <span className="dw-badge h-5 px-2 text-[11px]" data-s={s}>{labelStok(s)}</span>}
                         {r.catatan && <span>· {r.catatan}</span>}
                       </small>
                     </span>
-                    <Stepper value={r.jumlah} min={0} onChange={(n) => { aksi.ubahBelanja(r.kode, n); if (n === 0) toast(`${r.b.nama} dihapus dari daftar`); }} label={`jumlah ${r.b.nama}`} />
+                    <Stepper value={r.jumlah} min={0} onChange={(n) => { aksi.ubahBelanja(r.kode, n); if (n === 0) toast(t("{nama} dihapus dari daftar", { nama: r.b.nama })); }} label={t("jumlah {nama}", { nama: r.b.nama })} />
                     <span className="w-[104px] text-right font-semibold max-sm:w-auto">{rupiah(r.jumlah * r.b.harga)}</span>
                     <span className="flex items-center gap-1 max-sm:ml-auto">
-                      <button type="button" className="dw-btn dw-btn-sm dw-btn-ink" onClick={() => onCatat({ mode: "beli", kode: r.kode, jumlah: r.jumlah, dariBelanja: true })}><ShoppingCart size={14} aria-hidden="true" />Beli</button>
-                      <button type="button" className="dw-icon-btn" aria-label={`Hapus ${r.b.nama} dari daftar`} onClick={() => { aksi.hapusBelanja(r.kode); toast(`${r.b.nama} dihapus dari daftar`); }}><X size={16} aria-hidden="true" /></button>
+                      <button type="button" className="dw-btn dw-btn-sm dw-btn-ink" onClick={() => onCatat({ mode: "beli", kode: r.kode, jumlah: r.jumlah, dariBelanja: true })}><ShoppingCart size={14} aria-hidden="true" />{t("Beli")}</button>
+                      <button type="button" className="dw-icon-btn" aria-label={t("Hapus {nama} dari daftar", { nama: r.b.nama })} onClick={() => { aksi.hapusBelanja(r.kode); toast(t("{nama} dihapus dari daftar", { nama: r.b.nama })); }}><X size={16} aria-hidden="true" /></button>
                     </span>
                   </motion.li>
                 );
@@ -83,14 +84,14 @@ export function ShoppingView({ data, aksi, onCatat, toast }: { data: DataDormWis
           </ul>
         ) : (
           <EmptyState
-            title="Daftar belanja kosong"
-            desc="Tambahkan barang yang mau dibeli, atau isi otomatis dari barang yang stoknya menipis."
-            action={<button type="button" className="dw-btn dw-btn-ink" onClick={otomatis}><Sparkles size={16} aria-hidden="true" />Isi dari stok menipis</button>}
+            title={t("Daftar belanja kosong")}
+            desc={t("Tambahkan barang yang mau dibeli, atau isi otomatis dari barang yang stoknya menipis.")}
+            action={<button type="button" className="dw-btn dw-btn-ink" onClick={otomatis}><Sparkles size={16} aria-hidden="true" />{t("Isi dari stok menipis")}</button>}
           />
         )}
       </Land>
 
-      <AddSheet open={tambah} data={data} onClose={() => setTambah(false)} onTambah={(k, n, c) => { aksi.tambahBelanja(k, n, c); toast(`${data.barang.find((b) => b.kode === k)?.nama ?? k} masuk daftar belanja`); }} />
+      <AddSheet open={tambah} data={data} onClose={() => setTambah(false)} onTambah={(k, n, c) => { aksi.tambahBelanja(k, n, c); toast(t("{nama} masuk daftar belanja", { nama: data.barang.find((b) => b.kode === k)?.nama ?? k })); }} />
     </div>
   );
 }
@@ -112,7 +113,7 @@ function AddSheet({ open, data, onClose, onTambah }: { open: boolean; data: Data
   }, [open]);
   const b = data.barang.find((x) => x.kode === kode);
   const jumlah = uraikanAngka(jumlahT, { bolehNol: false });
-  const eCatatan = catatan.length > 40 ? "Maksimal 40 karakter" : null;
+  const eCatatan = catatan.length > 40 ? t("Maksimal {n} karakter", { n: 40 }) : null;
   const simpan = () => {
     setCoba(true);
     if (!b || !jumlah.ok || eCatatan) return;
@@ -120,24 +121,24 @@ function AddSheet({ open, data, onClose, onTambah }: { open: boolean; data: Data
     onClose();
   };
   return (
-    <Sheet open={open} onClose={onClose} title="Tambah ke daftar belanja" footer={<>
-      <button type="button" className="dw-btn dw-btn-ghost" onClick={onClose}>Batal</button>
-      <button type="button" className="dw-btn dw-btn-ink" onClick={simpan}>Tambahkan</button>
+    <Sheet open={open} onClose={onClose} title={t("Tambah ke daftar belanja")} footer={<>
+      <button type="button" className="dw-btn dw-btn-ghost" onClick={onClose}>{t("Batal")}</button>
+      <button type="button" className="dw-btn dw-btn-ink" onClick={simpan}>{t("Tambahkan")}</button>
     </>}>
-      <Field label="Barang" err={coba && !b ? "Pilih barang" : null}>
+      <Field label={t("Barang")} err={coba && !b ? t("Pilih barang") : null}>
         <select className={INPUT} value={kode} onChange={(e) => setKode(e.target.value)}>
-          {data.barang.map((x) => <option key={x.kode} value={x.kode}>{x.nama} · {rupiah(x.harga)} (stok {x.stok})</option>)}
+          {data.barang.map((x) => <option key={x.kode} value={x.kode}>{x.nama} · {rupiah(x.harga)} ({t("stok {n}", { n: x.stok })})</option>)}
         </select>
       </Field>
       <div className="grid gap-3.5 sm:grid-cols-2">
-        <Field label="Jumlah" err={coba && !jumlah.ok ? jumlah.pesan : null} hint={b && jumlah.ok ? `Perkiraan ${rupiah(b.harga * jumlah.nilai)}` : undefined}>
+        <Field label={t("Jumlah")} err={coba && !jumlah.ok ? jumlah.pesan : null} hint={b && jumlah.ok ? t("Perkiraan {uang}", { uang: rupiah(b.harga * jumlah.nilai) }) : undefined}>
           <input className={INPUT} inputMode="numeric" value={jumlahT} onChange={(e) => setJumlahT(e.target.value)} />
         </Field>
-        <Field label="Catatan (opsional)" err={coba ? eCatatan : null}>
-          <input className={INPUT} value={catatan} maxLength={40} placeholder="Misalnya: yang ukuran besar" onChange={(e) => setCatatan(e.target.value)} />
+        <Field label={t("Catatan (opsional)")} err={coba ? eCatatan : null}>
+          <input className={INPUT} value={catatan} maxLength={40} placeholder={t("Misalnya: yang ukuran besar")} onChange={(e) => setCatatan(e.target.value)} />
         </Field>
       </div>
-      {b && data.belanja.some((i) => i.kode === b.kode) && <p className="dw-banner" data-s="info">{b.nama} sudah ada di daftar. Jumlahnya akan ditambahkan.</p>}
+      {b && data.belanja.some((i) => i.kode === b.kode) && <p className="dw-banner" data-s="info">{t("{nama} sudah ada di daftar. Jumlahnya akan ditambahkan.", { nama: b.nama })}</p>}
     </Sheet>
   );
 }

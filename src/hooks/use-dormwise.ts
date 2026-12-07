@@ -11,6 +11,7 @@ import {
   type Pengaturan,
   type Transaksi,
 } from "@/lib/dormwise";
+import { t } from "@/lib/i18n";
 
 /** Menu 9 versi web: data disimpan otomatis di localStorage browser. */
 const KUNCI = "dormwise:data:v1";
@@ -133,7 +134,7 @@ export function useDormWise() {
           ...d.belanja,
           ...d.barang
             .filter((b) => perluBeli(b) && !d.belanja.some((i) => i.kode === b.kode))
-            .map((b) => ({ kode: b.kode, jumlah: saranJumlahBeli(b), catatan: "Stok menipis" })),
+            .map((b) => ({ kode: b.kode, jumlah: saranJumlahBeli(b), catatan: t("Stok menipis") })),
         ],
       }));
     }

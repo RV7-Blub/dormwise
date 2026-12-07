@@ -10,7 +10,8 @@ import {
 } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { ArrowUp, Check, ChevronLeft, ChevronRight, Info, X } from "lucide-react";
-import { geserBulan, hueKategori, inisial, labelBulan, type Palet } from "@/lib/dormwise";
+import { desimal, geserBulan, hueKategori, inisial, labelBulan, type Palet } from "@/lib/dormwise";
+import { t } from "@/lib/i18n";
 
 /* ── kosakata gerak: datang cepat, mengendap pelan ─────────────────────── */
 export const EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -59,13 +60,13 @@ export function Count({ value, format, duration = 1.2, delay = 0, className }: {
 
 /** Perubahan persen. `good` menentukan warnanya (pengeluaran naik = buruk). */
 export function Delta({ v, good, label }: { v: number | null; good: boolean; label?: string }) {
-  if (v === null || !Number.isFinite(v)) return <span className="dw-delta is-flat">baru</span>;
+  if (v === null || !Number.isFinite(v)) return <span className="dw-delta is-flat">{t("baru")}</span>;
   const flat = Math.abs(v) < 0.0005;
   return (
     <span className={`dw-delta ${flat ? "is-flat" : good ? "" : "is-bad"} ${v < 0 ? "is-dn" : ""}`}>
       {!flat && <ArrowUp size={12} strokeWidth={2.4} aria-hidden="true" />}
-      <span className="sr-only">{flat ? "tetap " : v < 0 ? "turun " : "naik "}</span>
-      {label ?? `${Math.abs(v * 100).toFixed(1).replace(".", ",")}%`}
+      <span className="sr-only">{flat ? t("tetap") : v < 0 ? t("turun") : t("naik")} </span>
+      {label ?? `${desimal(Math.abs(v * 100))}%`}
     </span>
   );
 }
@@ -304,7 +305,7 @@ export function Sheet({ open, onClose, title, children, footer, wide = false }: 
           >
             <div className="flex items-center gap-2.5 border-b border-[var(--dw-line)] px-[22px] py-5">
               <h2 className="text-[22px] font-bold tracking-[-0.02em]">{title}</h2>
-              <button ref={closeRef} type="button" onClick={onClose} aria-label="Tutup" className="dw-icon-btn ml-auto"><X size={18} aria-hidden="true" /></button>
+              <button ref={closeRef} type="button" onClick={onClose} aria-label={t("Tutup")} className="dw-icon-btn ml-auto"><X size={18} aria-hidden="true" /></button>
             </div>
             <div className="dw-scroll grid flex-1 content-start gap-[18px] overflow-y-auto p-[22px]">{children}</div>
             {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--dw-line)] px-[22px] py-3.5 max-sm:pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>}
@@ -364,7 +365,7 @@ export function Row({ title, desc, children, id }: { title: string; desc: string
 /** Deretan angka ringkas di atas halaman. Tile pertama berwarna. */
 export function StatStrip({ items }: { items: { label: string; value: number; format: (n: number) => string; meta: ReactNode }[] }) {
   return (
-    <section aria-label="Ringkasan angka" className="grid grid-cols-2 gap-4 max-sm:gap-2.5 xl:grid-cols-4">
+    <section aria-label={t("Ringkasan angka")} className="grid grid-cols-2 gap-4 max-sm:gap-2.5 xl:grid-cols-4">
       {items.map((s, i) => (
         <motion.div
           key={s.label}
@@ -385,8 +386,8 @@ export function StatStrip({ items }: { items: { label: string; value: number; fo
 /** Pemilih bulan aktif: ◀ Desember 2026 ▶ */
 export function MonthNav({ value, onChange }: { value: string; onChange: (ym: string) => void }) {
   return (
-    <div className="dw-well dw-lg inline-flex items-center gap-0.5 rounded-full p-[3px]" role="group" aria-label="Bulan aktif">
-      <button type="button" aria-label="Bulan sebelumnya" onClick={() => onChange(geserBulan(value, -1))} className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-[var(--dw-glass-3)]">
+    <div className="dw-well dw-lg inline-flex items-center gap-0.5 rounded-full p-[3px]" role="group" aria-label={t("Bulan aktif")}>
+      <button type="button" aria-label={t("Bulan sebelumnya")} onClick={() => onChange(geserBulan(value, -1))} className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-[var(--dw-glass-3)]">
         <ChevronLeft size={17} aria-hidden="true" />
       </button>
       <span className="relative grid h-9 min-w-[136px] place-items-center overflow-hidden text-[13.5px] font-semibold" aria-live="polite">
@@ -396,7 +397,7 @@ export function MonthNav({ value, onChange }: { value: string; onChange: (ym: st
           </motion.span>
         </AnimatePresence>
       </span>
-      <button type="button" aria-label="Bulan berikutnya" onClick={() => onChange(geserBulan(value, 1))} className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-[var(--dw-glass-3)]">
+      <button type="button" aria-label={t("Bulan berikutnya")} onClick={() => onChange(geserBulan(value, 1))} className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-[var(--dw-glass-3)]">
         <ChevronRight size={17} aria-hidden="true" />
       </button>
     </div>
@@ -404,7 +405,7 @@ export function MonthNav({ value, onChange }: { value: string; onChange: (ym: st
 }
 
 /** Tombol berbahaya: klik pertama minta konfirmasi, klik kedua menjalankan. */
-export function ConfirmButton({ children, confirmLabel = "Yakin? Klik lagi", onConfirm, className = "dw-btn" }: { children: ReactNode; confirmLabel?: string; onConfirm: () => void; className?: string }) {
+export function ConfirmButton({ children, confirmLabel = t("Yakin? Klik lagi"), onConfirm, className = "dw-btn" }: { children: ReactNode; confirmLabel?: string; onConfirm: () => void; className?: string }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return;
@@ -432,9 +433,9 @@ export function EmptyState({ title, desc, action }: { title: string; desc: strin
 export function Stepper({ value, onChange, min = 0, max = 9999, label }: { value: number; onChange: (n: number) => void; min?: number; max?: number; label: string }) {
   return (
     <span className="dw-well inline-flex items-center rounded-full p-[3px]" role="group" aria-label={label}>
-      <button type="button" className="dw-icon-btn h-8 w-8" aria-label={`Kurangi ${label}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>−</button>
+      <button type="button" className="dw-icon-btn h-8 w-8" aria-label={t("Kurangi {label}", { label })} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>−</button>
       <span className="min-w-8 text-center text-[14px] font-semibold" aria-live="polite">{value}</span>
-      <button type="button" className="dw-icon-btn h-8 w-8" aria-label={`Tambah ${label}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
+      <button type="button" className="dw-icon-btn h-8 w-8" aria-label={t("Tambah {label}", { label })} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
     </span>
   );
 }

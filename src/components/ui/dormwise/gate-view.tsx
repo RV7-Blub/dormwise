@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { FileUp, House, PencilLine, TriangleAlert } from "lucide-react";
+import { FileUp, House, Languages, PencilLine, TriangleAlert } from "lucide-react";
 import {
   bacaKatalogTSV,
   dataKosong,
@@ -9,8 +9,9 @@ import {
   type DataDormWise,
   type Pengaturan,
 } from "@/lib/dormwise";
+import { BAHASA_OPSI, aturBahasa, t, useBahasa } from "@/lib/i18n";
 import { bacaTeksFile, fileExcel, TERIMA_FILE_KATALOG } from "@/lib/xlsx";
-import { CALM, ELASTIC } from "./primitives";
+import { CALM, ELASTIC, Segmented } from "./primitives";
 
 /**
  * Pop-up awal: tampil di atas DormWise yang masih kosong saat pertama kali dibuka
@@ -26,8 +27,9 @@ export function GateView({ pengaturan, onMulai }: {
   const [galat, setGalat] = useState<string | null>(null);
   const [membaca, setMembaca] = useState(false);
   const tampilan = { tema: pengaturan.tema, palet: pengaturan.palet };
+  const bahasa = useBahasa();
 
-  const biarkan = () => onMulai(dataKosong(tampilan), "DormWise siap diisi. Mulai dengan atur anggaran di Pengaturan.");
+  const biarkan = () => onMulai(dataKosong(tampilan), t("DormWise siap diisi. Mulai dengan atur anggaran di Pengaturan."));
 
   useEffect(() => {
     pertamaRef.current?.focus();
@@ -43,20 +45,20 @@ export function GateView({ pengaturan, onMulai }: {
     }
     if (obj !== undefined) {
       const d = validasiCadangan(obj);
-      if (!d) { setGalat(`${nama} bukan cadangan DormWise yang dikenali.`); return; }
-      onMulai(d, `Cadangan dimuat: ${d.barang.length} barang, ${d.transaksi.length} transaksi`);
+      if (!d) { setGalat(t("{nama} bukan cadangan DormWise yang dikenali.", { nama })); return; }
+      onMulai(d, t("Cadangan dimuat: {barang} barang, {trx} transaksi", { barang: d.barang.length, trx: d.transaksi.length }));
       return;
     }
     const h = bacaKatalogTSV(teks);
     if (!h.valid.length) {
       setGalat(h.salah.length
-        ? `Tidak ada baris yang valid di ${nama}. Baris ${h.salah[0].baris}: ${h.salah[0].alasan}.`
-        : `${nama} kosong atau formatnya tidak dikenali.`);
+        ? t("Tidak ada baris yang valid di {nama}. Baris {baris}: {alasan}.", { nama, baris: h.salah[0].baris, alasan: h.salah[0].alasan })
+        : t("{nama} kosong atau formatnya tidak dikenali.", { nama }));
       return;
     }
     const k = gabungKatalog([], h.valid, "ganti");
-    const ditolak = h.salah.length ? `, ${h.salah.length} baris ditolak` : "";
-    onMulai({ ...dataKosong(tampilan), barang: k.barang }, `Katalog dimuat: ${k.barang.length} barang${ditolak}`);
+    const ditolak = h.salah.length ? t(", {n} baris ditolak", { n: h.salah.length }) : "";
+    onMulai({ ...dataKosong(tampilan), barang: k.barang }, t("Katalog dimuat: {n} barang", { n: k.barang.length }) + ditolak);
   };
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -64,23 +66,23 @@ export function GateView({ pengaturan, onMulai }: {
     e.target.value = "";
     if (!file) return;
     setGalat(null);
-    if (file.size > 5_000_000) { setGalat("File terlalu besar (maksimal 5 MB)."); return; }
+    if (file.size > 5_000_000) { setGalat(t("File terlalu besar (maksimal 5 MB).")); return; }
     setMembaca(true);
     bacaTeksFile(file)
-      .then((t) => baca(file.name, t))
-      .catch((err: unknown) => setGalat(err instanceof Error && fileExcel(file.name) ? err.message : "File tidak bisa dibaca."))
+      .then((teks) => baca(file.name, teks))
+      .catch((err: unknown) => setGalat(err instanceof Error && fileExcel(file.name) ? err.message : t("File tidak bisa dibaca.")))
       .finally(() => setMembaca(false));
   };
 
   const opsi = [
     {
-      id: "file", icon: FileUp, judul: membaca ? "Membaca file…" : "Muat data dari file",
-      desc: "Cadangan .json, atau katalog barang Excel / .tsv",
+      id: "file", icon: FileUp, judul: membaca ? t("Membaca file…") : t("Muat data dari file"),
+      desc: t("Cadangan .json, atau katalog barang Excel / .tsv"),
       onClick: () => fileRef.current?.click(),
     },
     {
-      id: "kosong", icon: PencilLine, judul: "Biarkan saja",
-      desc: "Mulai kosong, isi sendiri nanti",
+      id: "kosong", icon: PencilLine, judul: t("Biarkan saja"),
+      desc: t("Mulai kosong, isi sendiri nanti"),
       onClick: biarkan,
     },
   ];
@@ -105,9 +107,15 @@ export function GateView({ pengaturan, onMulai }: {
         transition={{ ...ELASTIC, opacity: { duration: 0.25 } }}
       >
         <header className="grid gap-2">
-          <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-[var(--dw-pill)] text-[var(--dw-on-pill)]"><House size={20} aria-hidden="true" /></span>
-          <h2 id="dw-gate-judul" className="text-[20px] font-bold tracking-[-0.02em]">Selamat datang di DormWise</h2>
-          <p id="dw-gate-sub" className="dw-muted text-[13.5px]">Mau muat data yang sudah ada, atau biarkan kosong dulu?</p>
+          <div className="flex items-start justify-between gap-3">
+            <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-[var(--dw-pill)] text-[var(--dw-on-pill)]"><House size={20} aria-hidden="true" /></span>
+            <span className="flex items-center gap-1.5">
+              <Languages size={16} className="dw-faint" aria-hidden="true" />
+              <Segmented small label={t("Bahasa")} items={BAHASA_OPSI.map((b) => ({ id: b.id, label: b.pendek }))} value={bahasa} onChange={aturBahasa} />
+            </span>
+          </div>
+          <h2 id="dw-gate-judul" className="text-[20px] font-bold tracking-[-0.02em]">{t("Selamat datang di DormWise")}</h2>
+          <p id="dw-gate-sub" className="dw-muted text-[13.5px]">{t("Mau muat data yang sudah ada, atau biarkan kosong dulu?")}</p>
         </header>
 
         <div className="grid gap-2">
@@ -136,7 +144,7 @@ export function GateView({ pengaturan, onMulai }: {
           </motion.p>
         )}
 
-        <p className="dw-faint text-center text-[12px]">Data tersimpan di browser ini saja. Bisa diubah lagi di Pengaturan.</p>
+        <p className="dw-faint text-center text-[12px]">{t("Data tersimpan di browser ini saja. Bisa diubah lagi di Pengaturan.")}</p>
       </motion.div>
     </motion.div>
   );

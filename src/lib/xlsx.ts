@@ -4,6 +4,7 @@
   lalu ubah isinya menjadi teks TSV supaya bisa diperiksa oleh bacaKatalogTSV().
   Hanya nilai sel yang dibaca (bukan rumus, format, atau gambar).
 */
+import { t } from "./i18n";
 
 const dekoder = new TextDecoder("utf-8");
 
@@ -112,7 +113,7 @@ export async function bacaTeksFile(file: File): Promise<string> {
   try {
     return await xlsxKeTSV(await file.arrayBuffer());
   } catch {
-    throw new Error(`${file.name} tidak bisa dibuka sebagai file Excel (.xlsx).`);
+    throw new Error(t("{nama} tidak bisa dibuka sebagai file Excel (.xlsx).", { nama: file.name }));
   }
 }
 

@@ -3,6 +3,7 @@
    anggaran + peringatan, stok minimum, statistik, validasi input,
    muat katalog TSV, pencarian biner, dan daftar belanja.
    ========================================================================= */
+import { bahasaAktif, lokal, t } from "./i18n";
 
 export type Tema = "light" | "dark";
 export type Palet = "mono" | "pastel" | "ocean" | "sage";
@@ -56,18 +57,22 @@ export interface DataDormWise {
 
 export const KATEGORI_BARANG = ["Makanan", "Minuman", "Kebersihan", "Perlengkapan"];
 export const KATEGORI_LAIN = ["Makan", "Transportasi", "Listrik & Air", "Pulsa & Internet", "Laundry", "Kuliah", "Lainnya"];
+/** Kategori bawaan disimpan dalam bahasa Indonesia; yang tampil diterjemahkan. Kategori buatan sendiri tampil apa adanya. */
+export const labelKategori = (k: string) => ([...KATEGORI_BARANG, ...KATEGORI_LAIN].includes(k) ? t(k) : k);
 
 /* ── format ─────────────────────────────────────────────────────────────── */
-export const rupiah = (n: number) => `${n < 0 ? "−" : ""}Rp ${Math.abs(Math.round(n)).toLocaleString("id-ID")}`;
+/** Angka desimal dengan pemisah sesuai bahasa: 1,5 (Indonesia) atau 1.5 (Inggris). */
+export const desimal = (n: number, d = 1) => (bahasaAktif() === "id" ? n.toFixed(d).replace(".", ",") : n.toFixed(d));
+export const rupiah = (n: number) => `${n < 0 ? "−" : ""}Rp ${Math.abs(Math.round(n)).toLocaleString(lokal())}`;
 export function rupiahRingkas(n: number) {
   const a = Math.abs(n);
   const s = n < 0 ? "−" : "";
-  if (a >= 1e6) return `${s}Rp ${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(".", ",")} jt`;
-  if (a >= 1e3) return `${s}Rp ${Math.round(a / 1e3)} rb`;
+  if (a >= 1e6) return `${s}Rp ${desimal(a / 1e6, a >= 1e7 ? 0 : 1)}${t(" jt")}`;
+  if (a >= 1e3) return `${s}Rp ${Math.round(a / 1e3)}${t(" rb")}`;
   return rupiah(n);
 }
-export const angka = (n: number) => Math.round(n).toLocaleString("id-ID");
-export const persen = (r: number, d = 0) => `${(r * 100).toFixed(d).replace(".", ",")}%`;
+export const angka = (n: number) => Math.round(n).toLocaleString(lokal());
+export const persen = (r: number, d = 0) => `${desimal(r * 100, d)}%`;
 export const inisial = (s: string) =>
   s.replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("") || "?";
 
@@ -83,9 +88,21 @@ export function hueKategori(k: string): number {
 }
 
 /* ── tanggal ────────────────────────────────────────────────────────────── */
-export const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-export const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-export const HARI_PENDEK = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+const NAMA: Record<"id" | "en", { bulan: string[]; pendek: string[]; hari: string[] }> = {
+  id: {
+    bulan: ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"],
+    pendek: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+    hari: ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"],
+  },
+  en: {
+    bulan: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    pendek: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    hari: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  },
+};
+/** Nama bulan & hari mengikuti bahasa aktif. */
+export const namaBulan = (pendek = false) => NAMA[bahasaAktif()][pendek ? "pendek" : "bulan"];
+export const hariPendek = () => NAMA[bahasaAktif()].hari;
 export const pad = (n: number) => String(n).padStart(2, "0");
 export const keTanggal = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const hariIni = () => keTanggal(new Date());
@@ -102,11 +119,11 @@ export function jumlahHari(ym: string) {
 }
 export function labelBulan(ym: string, pendek = false) {
   const [y, m] = pecah(ym);
-  return `${(pendek ? BULAN_PENDEK : BULAN)[m - 1]} ${y}`;
+  return `${namaBulan(pendek)[m - 1]} ${y}`;
 }
 export function labelTanggal(t: string, tahun = true) {
   const [y, m, d] = pecah(t);
-  return `${d} ${BULAN_PENDEK[m - 1]}${tahun ? ` ${y}` : ""}`;
+  return `${d} ${namaBulan(true)[m - 1]}${tahun ? ` ${y}` : ""}`;
 }
 /** 0 = Senin … 6 = Minggu */
 export function hariKe(t: string) {
@@ -126,34 +143,34 @@ export type HasilAngka = { ok: true; nilai: number } | { ok: false; pesan: strin
 export function uraikanAngka(teks: string, opsi: { bolehNol?: boolean; wajib?: boolean } = {}): HasilAngka {
   const { bolehNol = true } = opsi;
   const s = teks.trim();
-  if (!s) return { ok: false, pesan: "Wajib diisi" };
-  if (/^-\s*\d/.test(s)) return { ok: false, pesan: "Tidak boleh negatif" };
-  if (!/^\d+$/.test(s)) return { ok: false, pesan: "Tulis angka bulat tanpa titik atau huruf, misalnya 12500" };
+  if (!s) return { ok: false, pesan: t("Wajib diisi") };
+  if (/^-\s*\d/.test(s)) return { ok: false, pesan: t("Tidak boleh negatif") };
+  if (!/^\d+$/.test(s)) return { ok: false, pesan: t("Tulis angka bulat tanpa titik atau huruf, misalnya 12500") };
   const n = Number(s);
-  if (!Number.isSafeInteger(n) || n > 1_000_000_000) return { ok: false, pesan: "Angka terlalu besar" };
-  if (!bolehNol && n === 0) return { ok: false, pesan: "Harus lebih dari 0" };
+  if (!Number.isSafeInteger(n) || n > 1_000_000_000) return { ok: false, pesan: t("Angka terlalu besar") };
+  if (!bolehNol && n === 0) return { ok: false, pesan: t("Harus lebih dari 0") };
   return { ok: true, nilai: n };
 }
 export function cekKode(kode: string): string | null {
   const s = kode.trim();
-  if (!s) return "Kode wajib diisi";
-  if (/\s/.test(s)) return "Kode tidak boleh berspasi";
-  if (s.length > 10) return "Maksimal 10 karakter";
-  if (!/^[A-Za-z0-9_-]+$/.test(s)) return "Hanya huruf, angka, - dan _";
+  if (!s) return t("Kode wajib diisi");
+  if (/\s/.test(s)) return t("Kode tidak boleh berspasi");
+  if (s.length > 10) return t("Maksimal {n} karakter", { n: 10 });
+  if (!/^[A-Za-z0-9_-]+$/.test(s)) return t("Hanya huruf, angka, - dan _");
   return null;
 }
-export function cekTeks(t: string, maks = 40): string | null {
-  const s = t.trim();
-  if (!s) return "Wajib diisi";
-  if (s.length > maks) return `Maksimal ${maks} karakter`;
-  if (/[\t\n]/.test(t)) return "Tidak boleh berisi TAB atau baris baru";
+export function cekTeks(teks: string, maks = 40): string | null {
+  const s = teks.trim();
+  if (!s) return t("Wajib diisi");
+  if (s.length > maks) return t("Maksimal {n} karakter", { n: maks });
+  if (/[\t\n]/.test(teks)) return t("Tidak boleh berisi TAB atau baris baru");
   return null;
 }
 
 /* ── stok ───────────────────────────────────────────────────────────────── */
 export type StatusStok = "aman" | "menipis" | "habis";
 export const statusStok = (b: Barang): StatusStok => (b.stok <= 0 ? "habis" : b.stok <= b.stokMin ? "menipis" : "aman");
-export const LABEL_STOK: Record<StatusStok, string> = { aman: "Aman", menipis: "Menipis", habis: "Habis" };
+export const labelStok = (s: StatusStok) => ({ aman: t("Aman"), menipis: t("Menipis"), habis: t("Habis") })[s];
 export const perluBeli = (b: Barang) => b.stok <= b.stokMin;
 export const saranJumlahBeli = (b: Barang) => Math.max(1, b.stokMin * 2 - b.stok);
 export const urutKode = (a: Barang, b: Barang) => (a.kode < b.kode ? -1 : a.kode > b.kode ? 1 : 0);
@@ -184,10 +201,10 @@ export function statusAnggaran(total: number, anggaran: number) {
 }
 export function pesanAnggaran(total: number, anggaran: number): [string, string] {
   const s = statusAnggaran(total, anggaran);
-  if (anggaran <= 0) return ["Anggaran belum diatur", "Atur nominal anggaran bulanan supaya DormWise bisa memberi peringatan."];
-  if (s.level === "lewat") return ["Anggaran terlampaui!", `Pengeluaran melebihi anggaran sebesar ${rupiah(-s.sisa)}. Tahan dulu belanja yang tidak mendesak.`];
-  if (s.level === "waspada") return ["Peringatan: hampir habis", `Pengeluaran sudah mencapai ${persen(s.rasio)} dari anggaran. Sisa ${rupiah(s.sisa)}.`];
-  return ["Masih aman", `Baru terpakai ${persen(s.rasio)} dari anggaran. Sisa ${rupiah(s.sisa)} untuk bulan ini.`];
+  if (anggaran <= 0) return [t("Anggaran belum diatur"), t("Atur nominal anggaran bulanan supaya DormWise bisa memberi peringatan.")];
+  if (s.level === "lewat") return [t("Anggaran terlampaui!"), t("Pengeluaran melebihi anggaran sebesar {uang}. Tahan dulu belanja yang tidak mendesak.", { uang: rupiah(-s.sisa) })];
+  if (s.level === "waspada") return [t("Peringatan: hampir habis"), t("Pengeluaran sudah mencapai {persen} dari anggaran. Sisa {uang}.", { persen: persen(s.rasio), uang: rupiah(s.sisa) })];
+  return [t("Masih aman"), t("Baru terpakai {persen} dari anggaran. Sisa {uang} untuk bulan ini.", { persen: persen(s.rasio), uang: rupiah(s.sisa) })];
 }
 
 /* ── statistik ──────────────────────────────────────────────────────────── */
@@ -246,31 +263,31 @@ export function bacaKatalogTSV(teks: string) {
     const isi = mentah.replace(/\s+$/, "");
     if (!isi.trim() || isi.trimStart().startsWith("#")) return;
     const kol = isi.split("\t").map((s) => s.trim());
-    if (kol[0].toLowerCase() === "kode") return;
+    if (kol[0].toLowerCase() === "kode" || kol[0].toLowerCase() === "code") return;
     const tolak = (alasan: string) => { salah.push({ baris, isi: isi.replace(/\t/g, " → ").slice(0, 90), alasan }); };
-    if (kol.length < 2 && isi.includes(",")) return tolak("Dipisah koma, seharusnya dipisah TAB");
-    if (kol.length < 4) return tolak("Kolom kurang: wajib kode, nama, kategori, harga");
+    if (kol.length < 2 && isi.includes(",")) return tolak(t("Dipisah koma, seharusnya dipisah TAB"));
+    if (kol.length < 4) return tolak(t("Kolom kurang: wajib kode, nama, kategori, harga"));
     const [kode, nama, kategori, hargaT, stokT, minT] = kol;
     const eKode = cekKode(kode);
-    if (eKode) return tolak(`Kode: ${eKode}`);
+    if (eKode) return tolak(`${t("Kode")}: ${eKode}`);
     const K = kode.toUpperCase();
-    if (dilihat.has(K)) return tolak(`Kode ${K} muncul dua kali`);
+    if (dilihat.has(K)) return tolak(t("Kode {kode} muncul dua kali", { kode: K }));
     const eNama = cekTeks(nama);
-    if (eNama) return tolak(`Nama: ${eNama}`);
+    if (eNama) return tolak(`${t("Nama")}: ${eNama}`);
     const eKat = cekTeks(kategori, 20);
-    if (eKat) return tolak(`Kategori: ${eKat}`);
+    if (eKat) return tolak(`${t("Kategori")}: ${eKat}`);
     const h = uraikanAngka(hargaT, { bolehNol: false });
-    if (!h.ok) return tolak(`Harga: ${h.pesan}`);
+    if (!h.ok) return tolak(`${t("Harga")}: ${h.pesan}`);
     let stok: number | undefined;
     let stokMin: number | undefined;
     if (stokT !== undefined && stokT !== "") {
       const s = uraikanAngka(stokT);
-      if (!s.ok) return tolak(`Stok: ${s.pesan}`);
+      if (!s.ok) return tolak(`${t("Stok")}: ${s.pesan}`);
       stok = s.nilai;
     }
     if (minT !== undefined && minT !== "") {
       const s = uraikanAngka(minT);
-      if (!s.ok) return tolak(`Stok minimum: ${s.pesan}`);
+      if (!s.ok) return tolak(`${t("Stok minimum")}: ${s.pesan}`);
       stokMin = s.nilai;
     }
     dilihat.add(K);
@@ -338,7 +355,7 @@ export const PENGATURAN_AWAL: Pengaturan = { anggaran: 900000, bulanAktif: bulan
 
 /** Kanvas kosong: belum ada barang, transaksi, maupun anggaran. */
 export function dataKosong(p: Partial<Pengaturan> = {}): DataDormWise {
-  return { versi: 1, barang: [], transaksi: [], belanja: [], pengaturan: { ...PENGATURAN_AWAL, anggaran: 0, bulanAktif: bulanIni(), ...p } };
+  return { versi: 1, barang: [], transaksi: [], belanja: [], pengaturan: { ...PENGATURAN_AWAL, anggaran: 0, bulanAktif: bulanIni(), nama: t(PENGATURAN_AWAL.nama), ...p } };
 }
 
 export function validasiCadangan(x: unknown): DataDormWise | null {

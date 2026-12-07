@@ -26,7 +26,7 @@ Setiap push ke `main` otomatis dibangun dan diterbitkan ke GitHub Pages lewat `.
 | Pengeluaran | Riwayat per bulan atau semua bulan, filter kategori, pencarian, hapus transaksi | 3, 5 |
 | Stok | Tambah, ubah, hapus, cari (biner per kode, linear per kata kunci), urutkan, catat pemakaian | 2, 4 |
 | Belanja | Daftar belanja dengan perkiraan biaya vs sisa anggaran, isi otomatis dari stok menipis, beli dari daftar | 10 |
-| Pengaturan | Anggaran bulanan, bulan aktif, nama, tema terang/gelap, 4 palet warna, **ekspor** (cadangan `.json`, pengeluaran `.csv`, katalog `.tsv`), kelola data | 1, 9 |
+| Pengaturan | Anggaran bulanan, bulan aktif, nama, **bahasa (Indonesia/English)**, tema terang/gelap, 4 palet warna, **ekspor** (cadangan `.json`, pengeluaran `.csv`, katalog `.tsv`), kelola data | 1, 9 |
 
 ## Fitur dari versi C yang dipertahankan
 
@@ -35,6 +35,19 @@ Setiap push ke `main` otomatis dibangun dan diterbitkan ke GitHub Pages lewat `.
 - **Validasi input**: kode duplikat, angka negatif, input kosong, format salah (`seribu`, `12.500`, kode berspasi, file dipisah koma).
 - **Muat katalog TSV**: baris yang salah dilewati beserta alasannya, lalu pilih *Gabungkan* atau *Ganti semua*. Contoh file (warung kos, minimarket, data salah) sudah tersedia di aplikasi.
 - **Pencarian biner** berdasarkan kode (katalog selalu urut menurut kode), dan pencarian linear berdasarkan kata kunci.
+
+## Bahasa (Indonesia / English)
+
+Tampilan tersedia dalam **bahasa Indonesia** dan **English**. Saat pertama dibuka, bahasanya mengikuti bahasa browser (browser berbahasa Indonesia/Melayu → Indonesia, selain itu → English). Bahasa bisa diganti kapan saja di **Pengaturan → Tampilan → Bahasa**, atau lewat tombol **ID / EN** di layar awal. Pilihan disimpan di `localStorage` (`dormwise:bahasa`).
+
+Ikut menyesuaikan: semua teks, nama bulan & hari, format angka (`Rp 12.500` / `Rp 12,500`, `jt`/`rb` → `M`/`K`), label kategori bawaan, dan judul tab. Data yang kamu ketik sendiri (nama barang, keterangan, kategori buatan sendiri) tidak ikut diterjemahkan.
+
+Cara kerjanya (`src/lib/i18n.ts`):
+
+- Teks di kode tetap ditulis dalam bahasa Indonesia, dibungkus `t()`: `t("Simpan")`, `t("Sisa {uang}", { uang })`.
+- Terjemahan Inggris ada di `src/lib/i18n-en.ts`, berupa kamus *teks Indonesia → teks Inggris*. Bentuk jamak (`1 item` / `2 items`) ditulis sebagai fungsi.
+- Teks yang belum ada di kamus tetap tampil dalam bahasa Indonesia, dan muncul peringatan `[i18n]` di konsol saat `npm run dev`.
+- Menambah bahasa lain: salin `i18n-en.ts`, terjemahkan nilainya, lalu daftarkan di `KAMUS` dan `BAHASA_OPSI`.
 
 ## Penyimpanan data
 
@@ -47,6 +60,7 @@ Saat pertama dibuka, aplikasi berisi data contoh 12 bulan supaya grafik langsung
 ```
 src/
 ├── lib/dormwise.ts                  ← logika inti: validasi, statistik, TSV, data contoh
+├── lib/i18n.ts, lib/i18n-en.ts      ← ganti bahasa + kamus bahasa Inggris
 ├── hooks/use-dormwise.ts            ← state + simpan otomatis
 └── components/ui/
     ├── dormwise-dashboard.tsx       ← kerangka aplikasi (navigasi, dok, notifikasi)

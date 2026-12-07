@@ -2,18 +2,20 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react";
 import { ArrowRight, Clock, Plus, Upload } from "lucide-react";
 import {
-  HARI_PENDEK,
-  BULAN_PENDEK,
   angka,
   barangFavorit,
   bulanIni,
+  desimal,
   geserBulan,
   hariBerjalan,
   hariIni,
   hariKe,
+  hariPendek,
   jumlahHari,
   labelBulan,
+  labelKategori,
   labelTanggal,
+  namaBulan,
   pad,
   perBulan,
   perHari,
@@ -29,6 +31,7 @@ import {
   type DataDormWise,
   type Transaksi,
 } from "@/lib/dormwise";
+import { t } from "@/lib/i18n";
 import { CALM, Count, Delta, EXPO, IN_OUT, InfoDot, Land, MonthNav, Segmented, Thumb, useSize } from "./primitives";
 import type { View } from "./types";
 
@@ -149,7 +152,7 @@ function BudgetGauge({ rasio, anggaran }: { rasio: number; anggaran: number }) {
   });
   return (
     <div className="relative mx-auto mt-0.5 w-full max-w-[290px]">
-      <svg viewBox="0 0 240 136" className="block h-auto w-full overflow-visible" role="img" aria-label={`Anggaran terpakai ${Math.round(pct)} persen`}>
+      <svg viewBox="0 0 240 136" className="block h-auto w-full overflow-visible" role="img" aria-label={t("Anggaran terpakai {n} persen", { n: Math.round(pct) })}>
         <defs>
           <linearGradient id={`${id}g`} x1="0" x2="1" y1="0" y2="0">
             <stop offset="0" style={{ stopColor: "var(--dw-c2)" }} />
@@ -169,7 +172,7 @@ function BudgetGauge({ rasio, anggaran }: { rasio: number; anggaran: number }) {
       </svg>
       <div className="absolute inset-x-0 bottom-0 grid justify-items-center gap-0.5">
         <motion.b className="text-[34px] font-semibold leading-none tracking-[-0.035em]">{txt}</motion.b>
-        <small className="dw-faint text-xs">terpakai dari {anggaran > 0 ? rupiah(anggaran) : "anggaran"}</small>
+        <small className="dw-faint text-xs">{t("terpakai dari {uang}", { uang: anggaran > 0 ? rupiah(anggaran) : t("anggaran") })}</small>
       </div>
     </div>
   );
@@ -183,8 +186,8 @@ function niceMax(top: number) {
 }
 const axisLabel = (n: number) => {
   if (n < 1) return "0";
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(".", ",").replace(/,0$/, "")}jt`;
-  return `${Math.round(n / 1e3)}rb`;
+  if (n >= 1e6) return `${desimal(n / 1e6).replace(/[.,]0$/, "")}${t("jt")}`;
+  return `${Math.round(n / 1e3)}${t("rb")}`;
 };
 
 function MonthlyChart({ trx, ym, anggaran }: { trx: Transaksi[]; ym: string; anggaran: number }) {
@@ -237,10 +240,10 @@ function MonthlyChart({ trx, ym, anggaran }: { trx: Transaksi[]; ym: string; ang
   return (
     <>
       <header className="mb-3.5 flex min-h-8 flex-wrap items-center gap-x-2.5 gap-y-1">
-        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Pengeluaran per bulan <InfoDot text="Total pengeluaran tiap bulan. Garis putus-putus oranye adalah batas anggaran bulanan." /></h2>
-        <span className="dw-faint text-[12.5px] max-sm:order-3 max-sm:w-full">{rupiah(totalTahun)} di {tahun} · rata-rata {rupiahRingkas(avg)}/bulan</span>
+        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">{t("Pengeluaran per bulan")} <InfoDot text={t("Total pengeluaran tiap bulan. Garis putus-putus oranye adalah batas anggaran bulanan.")} /></h2>
+        <span className="dw-faint text-[12.5px] max-sm:order-3 max-sm:w-full">{t("{uang} di {tahun} · rata-rata {rata}/bulan", { uang: rupiah(totalTahun), tahun, rata: rupiahRingkas(avg) })}</span>
         <div className="ml-auto">
-          <Segmented small label="Tahun" items={[{ id: String(tahunAktif - 1), label: String(tahunAktif - 1) }, { id: String(tahunAktif), label: String(tahunAktif) }]} value={String(tahun)} onChange={(y) => setTahun(Number(y))} />
+          <Segmented small label={t("Tahun")} items={[{ id: String(tahunAktif - 1), label: String(tahunAktif - 1) }, { id: String(tahunAktif), label: String(tahunAktif) }]} value={String(tahun)} onChange={(y) => setTahun(Number(y))} />
         </div>
       </header>
       <div className="relative pb-7">
@@ -263,13 +266,13 @@ function MonthlyChart({ trx, ym, anggaran }: { trx: Transaksi[]; ym: string; ang
               transition={{ duration: 1, ease: EXPO, delay: entered ? 0.15 : 1.3 }}
               aria-hidden="true"
             >
-              <span className="absolute -top-[21px] right-0 rounded-md bg-[var(--dw-down-soft)] px-[7px] py-px text-[11px] font-semibold text-[var(--dw-down)]">anggaran {rupiahRingkas(anggaran)}</span>
+              <span className="absolute -top-[21px] right-0 rounded-md bg-[var(--dw-down-soft)] px-[7px] py-px text-[11px] font-semibold text-[var(--dw-down)]">{t("anggaran {uang}", { uang: rupiahRingkas(anggaran) })}</span>
             </motion.div>
           )}
           <div
             ref={colsRef}
             role="group"
-            aria-label={`Pengeluaran per bulan, ${tahun}. Gunakan tombol panah untuk membaca tiap bulan.`}
+            aria-label={t("Pengeluaran per bulan, {tahun}. Gunakan tombol panah untuk membaca tiap bulan.", { tahun })}
             className="absolute inset-y-0 left-11 right-0 grid grid-cols-12 max-sm:left-[38px]"
             onPointerMove={(e) => { if (e.pointerType === "mouse") { const i = nearest(e.clientX); if (i !== shown) setShown(i); } }}
             onPointerLeave={(e) => { if (e.pointerType === "mouse") setShown(pinned); }}
@@ -284,13 +287,13 @@ function MonthlyChart({ trx, ym, anggaran }: { trx: Transaksi[]; ym: string; ang
                 </motion.span>
               </span>
             </motion.div>
-            {BULAN_PENDEK.map((m, i) => (
+            {namaBulan(true).map((m, i) => (
               <button
-                key={m}
+                key={i}
                 ref={(el) => { btns.current[i] = el; }}
                 type="button"
                 tabIndex={i === pinned ? 0 : -1}
-                aria-label={`${m} ${tahun}: ${future(i) ? "belum berjalan" : rupiah(data[i])}${over(i) ? ", lewat anggaran" : ""}`}
+                aria-label={`${m} ${tahun}: ${future(i) ? t("belum berjalan") : rupiah(data[i])}${over(i) ? t(", lewat anggaran") : ""}`}
                 onFocus={() => setShown(i)}
                 onBlur={() => setShown(pinned)}
                 onKeyDown={onKey(i)}
@@ -312,15 +315,15 @@ function MonthlyChart({ trx, ym, anggaran }: { trx: Transaksi[]; ym: string; ang
               <motion.div className="dw-tip absolute left-1/2 top-0 min-w-[176px] rounded-xl px-3 py-2.5 text-xs" initial={false} animate={{ x: `-${10 + (shown / 11) * 80}%` }} transition={glide}>
                 <p className="mb-[7px] flex items-center justify-between gap-2 font-semibold">
                   <span>{labelBulan(`${tahun}-${pad(shown + 1)}`)}</span>
-                  {over(shown) && <em className="rounded-[5px] bg-[rgba(255,158,162,.25)] px-1.5 py-px text-[11px] not-italic">Lewat</em>}
-                  {future(shown) && <em className="rounded-[5px] bg-white/15 px-1.5 py-px text-[11px] not-italic">Belum</em>}
+                  {over(shown) && <em className="rounded-[5px] bg-[rgba(255,158,162,.25)] px-1.5 py-px text-[11px] not-italic">{t("Lewat")}</em>}
+                  {future(shown) && <em className="rounded-[5px] bg-white/15 px-1.5 py-px text-[11px] not-italic">{t("Belum")}</em>}
                 </p>
                 <dl className="m-0 grid gap-1">
-                  <div className="flex justify-between gap-[18px]"><dt className="opacity-70">Pengeluaran</dt><dd className="m-0 font-semibold"><Count value={v} format={rupiah} duration={0.6} /></dd></div>
-                  <div className="flex justify-between gap-[18px]"><dt className="opacity-70">Transaksi</dt><dd className="m-0 font-semibold">{angka(jumlah[shown] ?? 0)}</dd></div>
+                  <div className="flex justify-between gap-[18px]"><dt className="opacity-70">{t("Pengeluaran")}</dt><dd className="m-0 font-semibold"><Count value={v} format={rupiah} duration={0.6} /></dd></div>
+                  <div className="flex justify-between gap-[18px]"><dt className="opacity-70">{t("Transaksi")}</dt><dd className="m-0 font-semibold">{angka(jumlah[shown] ?? 0)}</dd></div>
                   <div className="flex justify-between gap-[18px]">
-                    <dt className="opacity-70">vs bulan lalu</dt>
-                    <dd className={`m-0 font-semibold ${mom === null ? "" : mom <= 0 ? "is-good" : "is-bad"}`}>{mom === null ? "—" : `${mom >= 0 ? "+" : "−"}${Math.abs(mom * 100).toFixed(1).replace(".", ",")}%`}</dd>
+                    <dt className="opacity-70">{t("vs bulan lalu")}</dt>
+                    <dd className={`m-0 font-semibold ${mom === null ? "" : mom <= 0 ? "is-good" : "is-bad"}`}>{mom === null ? "—" : `${mom >= 0 ? "+" : "−"}${desimal(Math.abs(mom * 100))}%`}</dd>
                   </div>
                 </dl>
               </motion.div>
@@ -354,15 +357,15 @@ function DailyCalendar({ trx, ym }: { trx: Transaksi[]; ym: string }) {
   return (
     <div ref={cardRef} className="relative">
       <header className="mb-3.5 flex min-h-8 flex-wrap items-center gap-2.5">
-        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Pengeluaran harian <InfoDot text="Makin gelap kotaknya, makin besar pengeluaran hari itu." /></h2>
+        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">{t("Pengeluaran harian")} <InfoDot text={t("Makin gelap kotaknya, makin besar pengeluaran hari itu.")} /></h2>
         <div className="dw-faint ml-auto flex items-center gap-1 text-[11px]" aria-hidden="true">
-          <span className="mx-[3px]">sedikit</span>
+          <span className="mx-[3px]">{t("sedikit")}</span>
           {[0, 1, 2, 3, 4].map((l) => <i key={l} className="h-3.5 w-3.5 rounded" style={{ background: `var(--dw-heat-${l})` }} />)}
-          <span className="mx-[3px]">banyak</span>
+          <span className="mx-[3px]">{t("banyak")}</span>
         </div>
       </header>
-      <div className="grid grid-cols-7 gap-[6px] max-sm:gap-1" role="img" aria-label={adaData ? `Hari paling boros ${labelTanggal(`${ym}-${pad(boros + 1)}`)}, ${rupiah(harian[boros])}` : "Belum ada pengeluaran bulan ini"} onPointerLeave={() => setHot(null)}>
-        {HARI_PENDEK.map((h) => <span key={h} className="dw-faint pb-0.5 text-center text-[11px]">{h}</span>)}
+      <div className="grid grid-cols-7 gap-[6px] max-sm:gap-1" role="img" aria-label={adaData ? t("Hari paling boros {tanggal}, {uang}", { tanggal: labelTanggal(`${ym}-${pad(boros + 1)}`), uang: rupiah(harian[boros]) }) : t("Belum ada pengeluaran bulan ini")} onPointerLeave={() => setHot(null)}>
+        {hariPendek().map((h) => <span key={h} className="dw-faint pb-0.5 text-center text-[11px]">{h}</span>)}
         {cells.map((c, k) => {
           if (c === null) return <span key={`e${k}`} />;
           const tgl = `${ym}-${pad(c + 1)}`;
@@ -385,7 +388,7 @@ function DailyCalendar({ trx, ym }: { trx: Transaksi[]; ym: string }) {
         })}
       </div>
       <p className="dw-faint mt-3.5 text-[12.5px]">
-        {adaData ? <>Hari paling boros: <b className="text-[var(--dw-text)]">{labelTanggal(`${ym}-${pad(boros + 1)}`)}</b> · {rupiah(harian[boros])}</> : "Belum ada pengeluaran di bulan ini."}
+        {adaData ? <>{t("Hari paling boros:")} <b className="text-[var(--dw-text)]">{labelTanggal(`${ym}-${pad(boros + 1)}`)}</b> · {rupiah(harian[boros])}</> : t("Belum ada pengeluaran di bulan ini.")}
       </p>
       <AnimatePresence>
         {hot && (
@@ -399,7 +402,7 @@ function DailyCalendar({ trx, ym }: { trx: Transaksi[]; ym: string }) {
             aria-hidden="true"
           >
             <b className="font-semibold">{rupiah(harian[hot.d] ?? 0)}</b>
-            <span className="opacity-70">{HARI_PENDEK[hariKe(`${ym}-${pad(hot.d + 1)}`)]}, {labelTanggal(`${ym}-${pad(hot.d + 1)}`)}</span>
+            <span className="opacity-70">{hariPendek()[hariKe(`${ym}-${pad(hot.d + 1)}`)]}, {labelTanggal(`${ym}-${pad(hot.d + 1)}`)}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -412,7 +415,8 @@ const GAP = 1.4;
 function CategoryDonut({ list }: { list: Transaksi[] }) {
   const semua = perKategori(list);
   const total = totalDari(list);
-  const parts = semua.length > 5 ? [...semua.slice(0, 4), { label: "Kategori lain", value: semua.slice(4).reduce((s, x) => s + x.value, 0) }] : semua;
+  const parts = (semua.length > 5 ? [...semua.slice(0, 4), { label: t("Kategori lain"), value: semua.slice(4).reduce((s, x) => s + x.value, 0) }] : semua)
+    .map((x) => ({ ...x, label: labelKategori(x.label) }));
   const [focus, setFocus] = useState(-1);
   let acc = 0;
   const segs = parts.map((p) => { const s = { start: acc, len: total ? (p.value / total) * 100 : 0 }; acc += s.len; return s; });
@@ -420,14 +424,14 @@ function CategoryDonut({ list }: { list: Transaksi[] }) {
   const p = parts[k];
   return (
     <>
-      <header className="mb-3.5 flex min-h-8 items-center"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Per kategori <InfoDot text="Ke mana saja uang bulan ini pergi." /></h2></header>
+      <header className="mb-3.5 flex min-h-8 items-center"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">{t("Per kategori")} <InfoDot text={t("Ke mana saja uang bulan ini pergi.")} /></h2></header>
       {total === 0 ? (
-        <p className="dw-muted py-10 text-center">Belum ada pengeluaran di bulan ini.</p>
+        <p className="dw-muted py-10 text-center">{t("Belum ada pengeluaran di bulan ini.")}</p>
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)_156px] items-center gap-[18px] max-sm:grid-cols-1">
           <div className="min-w-0">
             <p className="text-[24px] font-semibold leading-[1.1] tracking-[-0.025em]"><Count value={total} format={rupiah} duration={1.3} delay={0.8} /></p>
-            <p className="dw-faint mt-1.5 text-[12.5px]">{semua.length} kategori</p>
+            <p className="dw-faint mt-1.5 text-[12.5px]">{t("{n} kategori", { n: semua.length })}</p>
             <ul className="m-0 mt-3.5 grid list-none gap-0.5 p-0">
               {parts.map((part, i) => (
                 <li key={part.label}>
@@ -451,7 +455,7 @@ function CategoryDonut({ list }: { list: Transaksi[] }) {
             </ul>
           </div>
           <div className="relative aspect-square w-[156px] max-sm:row-start-1 max-sm:w-40 max-sm:justify-self-center">
-            <svg viewBox="0 0 160 160" className="block h-full w-full overflow-visible" role="img" aria-label="Pengeluaran per kategori">
+            <svg viewBox="0 0 160 160" className="block h-full w-full overflow-visible" role="img" aria-label={t("Pengeluaran per kategori")}>
               <circle cx="80" cy="80" r="62" fill="none" stroke="var(--dw-well)" strokeWidth={20} />
               {segs.map((s, i) => (
                 <motion.circle
@@ -485,9 +489,9 @@ function TopItems({ list }: { list: Transaksi[] }) {
   const maks = Math.max(1, ...fav.map((f) => f.kali));
   return (
     <>
-      <header className="mb-3.5 flex min-h-8 items-center"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Barang paling sering dibeli <InfoDot text="Peringkat 5 besar berdasarkan berapa kali dibeli bulan ini." /></h2></header>
+      <header className="mb-3.5 flex min-h-8 items-center"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">{t("Barang paling sering dibeli")} <InfoDot text={t("Peringkat 5 besar berdasarkan berapa kali dibeli bulan ini.")} /></h2></header>
       {fav.length === 0 ? (
-        <p className="dw-muted py-8 text-center">Belum ada pembelian barang dari katalog bulan ini.</p>
+        <p className="dw-muted py-8 text-center">{t("Belum ada pembelian barang dari katalog bulan ini.")}</p>
       ) : (
         <ol className="m-0 grid list-none gap-3 p-0">
           {fav.map((f, i) => (
@@ -503,7 +507,7 @@ function TopItems({ list }: { list: Transaksi[] }) {
                   <span className="dw-well h-1.5 flex-1 overflow-hidden rounded-full">
                     <motion.span className="block h-full origin-left rounded-full bg-[var(--dw-c1)]" initial={{ scaleX: 0 }} animate={{ scaleX: f.kali / maks }} transition={{ duration: 0.9, ease: EXPO, delay: 0.5 + i * 0.06 }} />
                   </span>
-                  <small className="dw-faint whitespace-nowrap text-[12px]">{f.kali}× · {angka(f.jumlah)} pcs</small>
+                  <small className="dw-faint whitespace-nowrap text-[12px]">{f.kali}× · {t("{n} pcs", { n: angka(f.jumlah) })}</small>
                 </span>
               </span>
             </motion.li>
@@ -522,16 +526,16 @@ function StatsCard({ list, ym }: { list: Transaksi[]; ym: string }) {
   const rendah = urut[urut.length - 1];
   const berjalan = ym === bulanIni();
   const rows: [string, ReactNode][] = [
-    ["Jumlah transaksi", angka(list.length)],
-    ["Rata-rata per transaksi", list.length ? rupiah(total / list.length) : "—"],
-    ["Rata-rata per hari", hb ? rupiah(total / hb) : "—"],
-    [berjalan ? "Perkiraan akhir bulan" : "Hari dalam bulan", berjalan && hb ? rupiah((total / hb) * jumlahHari(ym)) : `${jumlahHari(ym)} hari`],
-    ["Pengeluaran tertinggi", tinggi ? <>{rupiah(tinggi.total)} <span className="dw-faint">· {tinggi.nama}</span></> : "—"],
-    ["Pengeluaran terendah", rendah ? <>{rupiah(rendah.total)} <span className="dw-faint">· {rendah.nama}</span></> : "—"],
+    [t("Jumlah transaksi"), angka(list.length)],
+    [t("Rata-rata per transaksi"), list.length ? rupiah(total / list.length) : "—"],
+    [t("Rata-rata per hari"), hb ? rupiah(total / hb) : "—"],
+    [berjalan ? t("Perkiraan akhir bulan") : t("Hari dalam bulan"), berjalan && hb ? rupiah((total / hb) * jumlahHari(ym)) : t("{n} hari", { n: jumlahHari(ym) })],
+    [t("Pengeluaran tertinggi"), tinggi ? <>{rupiah(tinggi.total)} <span className="dw-faint">· {tinggi.nama}</span></> : "—"],
+    [t("Pengeluaran terendah"), rendah ? <>{rupiah(rendah.total)} <span className="dw-faint">· {rendah.nama}</span></> : "—"],
   ];
   return (
     <>
-      <header className="mb-3.5 flex min-h-8 items-center"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Statistik {labelBulan(ym)} <InfoDot text="Laporan statistik (menu 6 di versi konsol)." /></h2></header>
+      <header className="mb-3.5 flex min-h-8 items-center"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">{t("Statistik {bulan}", { bulan: labelBulan(ym) })} <InfoDot text={t("Laporan statistik (menu 6 di versi konsol).")} /></h2></header>
       <dl className="m-0 grid gap-x-6 sm:grid-cols-2">
         {rows.map(([k, val]) => (
           <div key={k} className="grid gap-0.5 border-t border-[var(--dw-line)] py-2.5">
@@ -573,68 +577,68 @@ export function DashboardView({ data, onBulan, onGo, onCatat, onImpor }: { data:
         <MonthNav value={ym} onChange={onBulan} />
         <p className="dw-faint flex items-center gap-1.5 text-[12.5px] max-md:hidden">
           <Clock size={15} aria-hidden="true" />
-          {berjalan ? `Hari ke-${hb} dari ${jumlahHari(ym)}` : ym > bulanIni() ? "Bulan yang akan datang" : "Bulan sudah lewat"}
+          {berjalan ? t("Hari ke-{n} dari {total}", { n: hb, total: jumlahHari(ym) }) : ym > bulanIni() ? t("Bulan yang akan datang") : t("Bulan sudah lewat")}
         </p>
         <div className="flex gap-2 max-sm:w-full">
-          <button type="button" className="dw-btn max-sm:flex-1" onClick={onImpor}><Upload size={16} aria-hidden="true" />Impor file</button>
-          <button type="button" className="dw-btn dw-btn-ink max-sm:flex-1" onClick={onCatat}><Plus size={16} aria-hidden="true" />Catat pengeluaran</button>
+          <button type="button" className="dw-btn max-sm:flex-1" onClick={onImpor}><Upload size={16} aria-hidden="true" />{t("Impor file")}</button>
+          <button type="button" className="dw-btn dw-btn-ink max-sm:flex-1" onClick={onCatat}><Plus size={16} aria-hidden="true" />{t("Catat pengeluaran")}</button>
         </div>
       </motion.div>
 
       <div className="@container">
         <div className="grid grid-cols-12 gap-4 max-sm:gap-3">
-          <section aria-label="Angka utama" className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @min-[1000px]:grid-cols-4">
-            <KpiTile i={0} tone="sky" label={berjalan ? "Pengeluaran bulan ini" : `Pengeluaran ${labelBulan(ym, true)}`} tip="Total semua transaksi di bulan aktif." value={total} format={rupiah}
-              badge={<Delta v={delta} good={(delta ?? 0) <= 0} />} sub={berjalan ? "vs periode sama bulan lalu" : "vs bulan lalu"} more="Lihat riwayat" onMore={() => onGo("pengeluaran")}>
+          <section aria-label={t("Angka utama")} className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @min-[1000px]:grid-cols-4">
+            <KpiTile i={0} tone="sky" label={berjalan ? t("Pengeluaran bulan ini") : t("Pengeluaran {bulan}", { bulan: labelBulan(ym, true) })} tip={t("Total semua transaksi di bulan aktif.")} value={total} format={rupiah}
+              badge={<Delta v={delta} good={(delta ?? 0) <= 0} />} sub={berjalan ? t("vs periode sama bulan lalu") : t("vs bulan lalu")} more={t("Lihat riwayat")} onMore={() => onGo("pengeluaran")}>
               <MiniBars values={last3} />
             </KpiTile>
-            <KpiTile i={1} tone="mint" label="Sisa anggaran" tip="Anggaran bulanan dikurangi pengeluaran bulan aktif." value={st.sisa} format={rupiah}
-              badge={<span className="dw-badge" data-s={st.level}>{persen(st.rasio)} terpakai</span>} more="Atur anggaran" onMore={() => onGo("pengaturan")}>
+            <KpiTile i={1} tone="mint" label={t("Sisa anggaran")} tip={t("Anggaran bulanan dikurangi pengeluaran bulan aktif.")} value={st.sisa} format={rupiah}
+              badge={<span className="dw-badge" data-s={st.level}>{t("{persen} terpakai", { persen: persen(st.rasio) })}</span>} more={t("Atur anggaran")} onMore={() => onGo("pengaturan")}>
               <MiniRing share={st.rasio} />
             </KpiTile>
-            <KpiTile i={2} tone="lemon" label="Rata-rata per hari" tip="Pengeluaran dibagi jumlah hari yang sudah berjalan." value={avgHari} format={rupiah}
-              badge={<Delta v={dAvg} good={(dAvg ?? 0) <= 0} />} sub="vs bulan lalu" more="Lihat kalender" onMore={() => document.getElementById("dw-kalender")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+            <KpiTile i={2} tone="lemon" label={t("Rata-rata per hari")} tip={t("Pengeluaran dibagi jumlah hari yang sudah berjalan.")} value={avgHari} format={rupiah}
+              badge={<Delta v={dAvg} good={(dAvg ?? 0) <= 0} />} sub={t("vs bulan lalu")} more={t("Lihat kalender")} onMore={() => document.getElementById("dw-kalender")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
               <Equaliser values={last10.length ? last10 : [0]} />
             </KpiTile>
-            <KpiTile i={3} tone="coral" label="Stok perlu dibeli" tip="Barang dengan stok di bawah atau sama dengan stok minimum." value={perlu.length} format={(n) => `${Math.round(n)} barang`}
-              badge={<span className="dw-badge" data-s={habis ? "habis" : perlu.length ? "menipis" : "aman"}>{habis ? `${habis} habis` : perlu.length ? "menipis" : "semua aman"}</span>} more="Buka stok" onMore={() => onGo("stok")}>
+            <KpiTile i={3} tone="coral" label={t("Stok perlu dibeli")} tip={t("Barang dengan stok di bawah atau sama dengan stok minimum.")} value={perlu.length} format={(n) => t("{n} barang", { n: Math.round(n) })}
+              badge={<span className="dw-badge" data-s={habis ? "habis" : perlu.length ? "menipis" : "aman"}>{habis ? t("{n} habis", { n: habis }) : perlu.length ? t("menipis") : t("semua aman")}</span>} more={t("Buka stok")} onMore={() => onGo("stok")}>
               <StockMini ratios={perlu.map((b) => (b.stokMin ? b.stok / (b.stokMin * 2) : 0))} />
             </KpiTile>
           </section>
 
-          <Land i={1} className="dw-ocean col-span-12 flex flex-col p-5 max-sm:p-4 @min-[700px]:grid @min-[700px]:grid-cols-2 @min-[700px]:items-center @min-[700px]:gap-x-6 @min-[1100px]:col-span-4 @min-[1100px]:flex" label="Pemakaian anggaran">
-            <header className="mb-3.5 flex min-h-8 items-center @min-[700px]:col-span-2"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Pemakaian anggaran <InfoDot text="Peringatan muncul saat pengeluaran mencapai 90% dan saat melewati 100% anggaran." /></h2></header>
+          <Land i={1} className="dw-ocean col-span-12 flex flex-col p-5 max-sm:p-4 @min-[700px]:grid @min-[700px]:grid-cols-2 @min-[700px]:items-center @min-[700px]:gap-x-6 @min-[1100px]:col-span-4 @min-[1100px]:flex" label={t("Pemakaian anggaran")}>
+            <header className="mb-3.5 flex min-h-8 items-center @min-[700px]:col-span-2"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">{t("Pemakaian anggaran")} <InfoDot text={t("Peringatan muncul saat pengeluaran mencapai 90% dan saat melewati 100% anggaran.")} /></h2></header>
             <BudgetGauge rasio={st.rasio} anggaran={p.anggaran} />
             <div className="flex flex-col @min-[1100px]:contents">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={judul} className="mt-4 grid gap-1" aria-live="polite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: { duration: 0.2 } }} transition={{ duration: 0.5, ease: CALM }}>
-                  <h3 className="flex items-center gap-2 text-sm font-semibold"><span className="dw-badge" data-s={st.level}>{st.level === "aman" ? "Aman" : st.level === "waspada" ? "≥ 90%" : "> 100%"}</span>{judul}</h3>
+                  <h3 className="flex items-center gap-2 text-sm font-semibold"><span className="dw-badge" data-s={st.level}>{st.level === "aman" ? t("Aman") : st.level === "waspada" ? "≥ 90%" : "> 100%"}</span>{judul}</h3>
                   <p className="dw-muted text-[13px]">{catatan}</p>
                 </motion.div>
               </AnimatePresence>
               <button type="button" onClick={() => onGo("pengaturan")} className="mt-auto inline-flex min-h-9 items-center gap-1.5 self-start pt-3.5 text-[12.5px] font-semibold underline decoration-[var(--dw-line-2)] underline-offset-[3px] hover:decoration-current">
-                Atur anggaran <ArrowRight size={14} aria-hidden="true" />
+                {t("Atur anggaran")} <ArrowRight size={14} aria-hidden="true" />
               </button>
             </div>
           </Land>
 
-          <Land i={2} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[1100px]:col-span-8" label="Pengeluaran per bulan">
+          <Land i={2} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[1100px]:col-span-8" label={t("Pengeluaran per bulan")}>
             <MonthlyChart trx={data.transaksi} ym={ym} anggaran={p.anggaran} />
           </Land>
 
-          <Land i={3} className="dw-pane col-span-12 scroll-mt-24 p-5 max-sm:p-4 @min-[900px]:col-span-7" label="Pengeluaran harian">
+          <Land i={3} className="dw-pane col-span-12 scroll-mt-24 p-5 max-sm:p-4 @min-[900px]:col-span-7" label={t("Pengeluaran harian")}>
             <div id="dw-kalender"><DailyCalendar trx={data.transaksi} ym={ym} /></div>
           </Land>
 
-          <Land i={4} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[900px]:col-span-5" label="Per kategori">
+          <Land i={4} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[900px]:col-span-5" label={t("Per kategori")}>
             <CategoryDonut key={ym} list={list} />
           </Land>
 
-          <Land i={5} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[900px]:col-span-6" label="Barang terfavorit">
+          <Land i={5} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[900px]:col-span-6" label={t("Barang terfavorit")}>
             <TopItems list={list} />
           </Land>
 
-          <Land i={6} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[900px]:col-span-6" label="Statistik">
+          <Land i={6} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[900px]:col-span-6" label={t("Statistik")}>
             <StatsCard list={list} ym={ym} />
           </Land>
         </div>

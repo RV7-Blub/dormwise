@@ -35,6 +35,7 @@ import {
   type Palet,
   type Tema,
 } from "@/lib/dormwise";
+import { t, useBahasa } from "@/lib/i18n";
 import { STYLE } from "./dormwise/styles";
 import { Count, EXPO, CALM, ELASTIC, PillTabs, RiseTitle } from "./dormwise/primitives";
 import { DockDrop, LiquidGlassDefs, useLiquidGlass } from "./dormwise/liquid-glass";
@@ -53,6 +54,7 @@ export interface DormWiseDashboardProps {
   className?: string;
 }
 
+/** label & title berupa teks Indonesia; diterjemahkan saat ditampilkan. */
 const PAGES: Record<View, { label: string; title: string; icon: LucideIcon }> = {
   ringkasan: { label: "Ringkasan", title: "Ringkasan", icon: LayoutGrid },
   pengeluaran: { label: "Pengeluaran", title: "Pengeluaran", icon: ReceiptText },
@@ -64,6 +66,8 @@ const ORDER: View[] = ["ringkasan", "pengeluaran", "stok", "belanja", "pengatura
 
 export default function DormWiseDashboard({ className = "" }: DormWiseDashboardProps) {
   const { data, gagalSimpan, siap, aksi } = useDormWise();
+  /* bahasa aktif: komponen ini dirender ulang saat bahasa diganti, anak-anaknya ikut */
+  const bahasa = useBahasa();
   const p = data.pengaturan;
   const reduce = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -136,35 +140,35 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
   const perlu = data.barang.filter(perluBeli);
   const notices: { id: string; icon: LucideIcon; text: string; sub: string; to: View; tone: "warn" | "bad" }[] = [
     ...(p.anggaran <= 0
-      ? [{ id: "ang", icon: Wallet, text: "Anggaran belum diatur", sub: "Atur nominalnya di Pengaturan", to: "pengaturan" as View, tone: "warn" as const }]
+      ? [{ id: "ang", icon: Wallet, text: t("Anggaran belum diatur"), sub: t("Atur nominalnya di Pengaturan"), to: "pengaturan" as View, tone: "warn" as const }]
       : st.level !== "aman"
         ? [{
           id: "ang", icon: TriangleAlert,
-          text: st.level === "lewat" ? `Anggaran ${labelBulan(ym)} terlampaui ${rupiah(-st.sisa)}` : `Pengeluaran sudah ${persen(st.rasio)} dari anggaran`,
-          sub: st.level === "lewat" ? "Tahan belanja yang tidak mendesak" : `Sisa ${rupiah(st.sisa)}`, to: "ringkasan" as View, tone: (st.level === "lewat" ? "bad" : "warn") as "warn" | "bad",
+          text: st.level === "lewat" ? t("Anggaran {bulan} terlampaui {uang}", { bulan: labelBulan(ym), uang: rupiah(-st.sisa) }) : t("Pengeluaran sudah {persen} dari anggaran", { persen: persen(st.rasio) }),
+          sub: st.level === "lewat" ? t("Tahan belanja yang tidak mendesak") : t("Sisa {uang}", { uang: rupiah(st.sisa) }), to: "ringkasan" as View, tone: (st.level === "lewat" ? "bad" : "warn") as "warn" | "bad",
         }]
         : []),
     ...perlu.map((b) => ({
       id: b.kode, icon: Package, to: "stok" as View, tone: (b.stok <= 0 ? "bad" : "warn") as "warn" | "bad",
-      text: b.stok <= 0 ? `${b.nama} habis` : `${b.nama} tinggal ${b.stok}`,
-      sub: `Segera beli kembali · saran ${saranJumlahBeli(b)} (±${rupiah(saranJumlahBeli(b) * b.harga)})`,
+      text: b.stok <= 0 ? t("{nama} habis", { nama: b.nama }) : t("{nama} tinggal {n}", { nama: b.nama, n: b.stok }),
+      sub: t("Segera beli kembali · saran {n} (±{uang})", { n: saranJumlahBeli(b), uang: rupiah(saranJumlahBeli(b) * b.harga) }),
     })),
   ];
 
   const tabItems = ORDER.map((id) => ({
     id,
-    label: PAGES[id].label,
+    label: t(PAGES[id].label),
     count: id === "stok" ? perlu.length : id === "belanja" ? data.belanja.length : undefined,
     warn: id === "stok" && perlu.length > 0,
   }));
   const pillBg = st.level === "lewat" ? "bg-[var(--dw-coral)]" : st.level === "waspada" ? "bg-[var(--dw-lemon)]" : "bg-[var(--dw-mint)]";
 
   const dockBtns: { id: string; label: string; icon: LucideIcon; onClick: (el: HTMLButtonElement) => void; current?: boolean; expanded?: boolean; bell?: boolean; className?: string; badge?: number }[] = [
-    ...ORDER.map((v) => ({ id: v, label: PAGES[v].label, icon: PAGES[v].icon, onClick: () => go(v), current: view === v, className: "lg:hidden", badge: v === "stok" ? perlu.length : undefined })),
-    { id: "catat", label: "Catat pengeluaran", icon: Plus, onClick: () => { setBell(false); setCatat({ mode: "lain" }); }, className: "max-lg:hidden" },
-    { id: "pengaturan-d", label: "Pengaturan", icon: Settings, onClick: () => go("pengaturan"), current: view === "pengaturan", className: "max-lg:hidden" },
-    { id: "bell", label: "Peringatan", icon: Bell, onClick: () => setBell((b) => !b), expanded: bell, bell: true },
-    { id: "tema", label: p.tema === "dark" ? "Ganti ke tema terang" : "Ganti ke tema gelap", icon: p.tema === "dark" ? Sun : Moon, onClick: (el) => setTema(p.tema === "dark" ? "light" : "dark", el) },
+    ...ORDER.map((v) => ({ id: v, label: t(PAGES[v].label), icon: PAGES[v].icon, onClick: () => go(v), current: view === v, className: "lg:hidden", badge: v === "stok" ? perlu.length : undefined })),
+    { id: "catat", label: t("Catat pengeluaran"), icon: Plus, onClick: () => { setBell(false); setCatat({ mode: "lain" }); }, className: "max-lg:hidden" },
+    { id: "pengaturan-d", label: t("Pengaturan"), icon: Settings, onClick: () => go("pengaturan"), current: view === "pengaturan", className: "max-lg:hidden" },
+    { id: "bell", label: t("Peringatan"), icon: Bell, onClick: () => setBell((b) => !b), expanded: bell, bell: true },
+    { id: "tema", label: p.tema === "dark" ? t("Ganti ke tema terang") : t("Ganti ke tema gelap"), icon: p.tema === "dark" ? Sun : Moon, onClick: (el) => setTema(p.tema === "dark" ? "light" : "dark", el) },
   ];
 
   return (
@@ -179,7 +183,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
           <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:absolute lg:inset-x-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center">
             <motion.nav
               ref={dockRef}
-              aria-label="Navigasi dan alat"
+              aria-label={t("Navigasi dan alat")}
               data-dw-bell=""
               data-drop=""
               className="dw-dock dw-dock-glass dw-lg relative flex gap-1 rounded-full bg-[var(--dw-dock)] p-1.5 text-[var(--dw-on-dock)] shadow-[0_20px_40px_-18px_rgba(10,20,30,.5)] max-[380px]:gap-0 lg:flex-col lg:p-2 [.dw[data-theme=dark]_&]:shadow-[inset_0_0_0_1px_var(--dw-line),0_20px_40px_-18px_rgba(0,0,0,.6)]"
@@ -194,7 +198,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
                   <button
                     type="button"
                     onClick={(e) => b.onClick(e.currentTarget)}
-                    aria-label={b.bell && notices.length ? `${b.label}, ${notices.length} peringatan` : b.badge ? `${b.label}, ${b.badge} perlu dibeli` : b.label}
+                    aria-label={b.bell && notices.length ? t("{label}, {n} peringatan", { label: b.label, n: notices.length }) : b.badge ? t("{label}, {n} perlu dibeli", { label: b.label, n: b.badge }) : b.label}
                     aria-current={b.current ? "page" : undefined}
                     aria-expanded={b.bell ? b.expanded : undefined}
                     aria-haspopup={b.bell ? "dialog" : undefined}
@@ -205,7 +209,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
                     </motion.span>
                     {b.badge ? <span className="absolute right-px top-0.5 h-[18px] min-w-[18px] rounded-full bg-[var(--dw-coral)] px-[5px] text-center text-[11px] font-bold leading-[18px] text-[#14202a]">{b.badge}</span> : null}
                     {b.bell && notices.length > 0 && <span className="absolute right-[11px] top-[10px] h-2 w-2 rounded-full bg-[var(--dw-coral)] shadow-[0_0_0_2px_var(--dw-dock)]" aria-hidden="true" />}
-                    <span className="dw-tipr">{b.id === "tema" ? "Tema" : b.label}</span>
+                    <span className="dw-tipr">{b.id === "tema" ? t("Tema") : b.label}</span>
                   </button>
                 </div>
               ))}
@@ -213,11 +217,11 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
               <AnimatePresence>
                 {bell && (
                   <div className="absolute bottom-[calc(100%+10px)] left-1/2 w-[min(380px,calc(100vw-24px))] -translate-x-1/2 lg:bottom-auto lg:left-[calc(100%+14px)] lg:top-1/2 lg:translate-x-0 lg:-translate-y-1/2">
-                    <motion.div role="dialog" aria-label="Peringatan" className="dw-float overflow-hidden rounded-[22px] text-[var(--dw-text)]"
+                    <motion.div role="dialog" aria-label={t("Peringatan")} className="dw-float overflow-hidden rounded-[22px] text-[var(--dw-text)]"
                       initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 4, transition: { duration: 0.15 } }} transition={{ ...ELASTIC, opacity: { duration: 0.2 } }}>
                       <div className="flex items-center justify-between border-b border-[var(--dw-line)] px-4 py-3.5">
-                        <b className="text-sm font-bold">Peringatan</b>
-                        <span className="dw-faint text-[12.5px]">{notices.length ? `${notices.length} perlu perhatian` : "semua aman"}</span>
+                        <b className="text-sm font-bold">{t("Peringatan")}</b>
+                        <span className="dw-faint text-[12.5px]">{notices.length ? t("{n} perlu perhatian", { n: notices.length }) : t("semua aman")}</span>
                       </div>
                       {notices.length ? (
                         <ul className="dw-scroll m-0 max-h-[min(420px,60vh)] list-none overflow-y-auto p-0">
@@ -233,7 +237,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
                           ))}
                         </ul>
                       ) : (
-                        <p className="dw-muted px-4 py-6 text-center text-[13.5px]">Anggaran masih aman dan semua stok di atas minimum.</p>
+                        <p className="dw-muted px-4 py-6 text-center text-[13.5px]">{t("Anggaran masih aman dan semua stok di atas minimum.")}</p>
                       )}
                     </motion.div>
                   </div>
@@ -249,35 +253,35 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, ease: EXPO }}
           >
-            <button type="button" onClick={() => go("ringkasan")} className="inline-flex min-w-0 items-center gap-2.5 rounded-[14px] text-left" aria-label="DormWise: ringkasan">
+            <button type="button" onClick={() => go("ringkasan")} className="inline-flex min-w-0 items-center gap-2.5 rounded-[14px] text-left" aria-label={t("DormWise: ringkasan")}>
               <span className="grid h-10 w-10 flex-none place-items-center rounded-[13px] bg-[var(--dw-pill)] text-[var(--dw-on-pill)]"><House size={20} aria-hidden="true" /></span>
               <span className="grid min-w-0 leading-[1.2]">
                 <b className="truncate text-[17px] font-bold tracking-[-0.02em] max-md:text-[15px]">DormWise</b>
-                <small className="dw-muted whitespace-nowrap text-xs max-xl:hidden">Keuangan anak kos</small>
+                <small className="dw-muted whitespace-nowrap text-xs max-xl:hidden">{t("Keuangan anak kos")}</small>
               </span>
             </button>
             <div className="relative hidden min-w-0 justify-self-center lg:block">
-              <PillTabs<View> label="Halaman" value={view} onSelect={go} items={tabItems} />
+              <PillTabs<View> label={t("Halaman")} value={view} onSelect={go} items={tabItems} />
             </div>
             <div className="flex items-center gap-2.5 justify-self-end">
               <PolyOrb batas={rootRef} />
-              <span className="dw-muted text-[13px] font-semibold max-xl:hidden">Halo, {p.nama}</span>
+              <span className="dw-muted text-[13px] font-semibold max-xl:hidden">{t("Halo, {nama}", { nama: p.nama })}</span>
               <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--dw-glass-2)] p-0.5 shadow-[inset_0_0_0_1px_var(--dw-rim)]" title={p.nama}>
                 <span className="dw-thumb h-[38px] w-[38px] rounded-full text-[12.5px]" style={{ ["--h" as string]: "206" }} aria-hidden="true">{inisial(p.nama)}</span>
-                <span className="sr-only">Pengguna: {p.nama}</span>
+                <span className="sr-only">{t("Pengguna: {nama}", { nama: p.nama })}</span>
               </span>
             </div>
           </motion.header>
 
           <main ref={mainRef} className="dw-scroll min-w-0 flex-1 px-4 pb-[120px] sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pl-[104px] lg:pr-7">
             <div className="mb-5 flex min-h-12 flex-wrap items-center gap-x-[clamp(20px,2.4vw,36px)] gap-y-3 max-md:mb-4">
-              <RiseTitle key={view} text={PAGES[view].title} />
+              <RiseTitle key={`${view}-${bahasa}`} text={t(PAGES[view].title)} />
               <div
                 className={`ml-auto inline-flex h-[34px] items-center gap-[7px] rounded-full pl-3 pr-[13px] text-[13.5px] font-semibold text-[#14202a] transition-colors ${pillBg} [.dw[data-palette=mono]:not([data-theme=dark])_&]:shadow-[inset_0_0_0_1px_var(--dw-line)]`}
-                title={`Sisa anggaran ${labelBulan(ym)}`}
+                title={t("Sisa anggaran {bulan}", { bulan: labelBulan(ym) })}
               >
                 <span className="dw-ping relative h-[7px] w-[7px] rounded-full bg-current" aria-hidden="true" />
-                <span className="font-medium max-md:hidden">Sisa {labelBulan(ym, true)}</span>
+                <span className="font-medium max-md:hidden">{t("Sisa {bulan}", { bulan: labelBulan(ym, true) })}</span>
                 <Count value={st.sisa} format={rupiah} duration={0.9} />
               </div>
             </div>
