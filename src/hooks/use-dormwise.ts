@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   buatDataContoh,
+  dataKosong,
   perluBeli,
   saranJumlahBeli,
   urutKode,
@@ -14,17 +15,15 @@ import {
 /** Menu 9 versi web: data disimpan otomatis di localStorage browser. */
 const KUNCI = "dormwise:data:v1";
 
-function muat(): { data: DataDormWise; dariSimpanan: boolean } {
+/** null artinya belum pernah dipakai di browser ini: tampilkan gerbang awal. */
+function muat(): DataDormWise | null {
   try {
     const raw = window.localStorage.getItem(KUNCI);
-    if (raw) {
-      const d = validasiCadangan(JSON.parse(raw));
-      if (d) return { data: d, dariSimpanan: true };
-    }
+    if (raw) return validasiCadangan(JSON.parse(raw));
   } catch {
-    /* data rusak atau storage diblokir: mulai dari data contoh */
+    /* data rusak atau storage diblokir: kembali ke gerbang awal */
   }
-  return { data: buatDataContoh(), dariSimpanan: false };
+  return null;
 }
 
 const idBaru = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -34,17 +33,29 @@ export interface InputLain { nama: string; kategori: string; total: number; tang
 
 export function useDormWise() {
   const [awal] = useState(muat);
-  const [data, setData] = useState<DataDormWise>(awal.data);
+  const [data, setData] = useState<DataDormWise>(() => awal ?? dataKosong());
+  /** false selama gerbang awal tampil; data baru disimpan setelah pengguna memilih. */
+  const [siap, setSiap] = useState(awal !== null);
   const [gagalSimpan, setGagalSimpan] = useState(false);
 
   useEffect(() => {
+    if (!siap) return;
     try {
       window.localStorage.setItem(KUNCI, JSON.stringify(data));
       setGagalSimpan(false);
     } catch {
       setGagalSimpan(true);
     }
-  }, [data]);
+  }, [data, siap]);
+
+  /** Gerbang awal: mulai dengan data pilihan (kosong, dari file, atau contoh). */
+  const mulai = useCallback((d: DataDormWise) => { setData(d); setSiap(true); }, []);
+  /** Kembali ke gerbang awal; data di browser ini dihapus, tema & palet dipertahankan. */
+  const keGerbang = useCallback(() => {
+    try { window.localStorage.removeItem(KUNCI); } catch { /* abaikan */ }
+    setData((d) => dataKosong({ tema: d.pengaturan.tema, palet: d.pengaturan.palet }));
+    setSiap(false);
+  }, []);
 
   const aturPengaturan = useCallback((p: Partial<Pengaturan>) => setData((d) => ({ ...d, pengaturan: { ...d.pengaturan, ...p } })), []);
 
@@ -145,11 +156,11 @@ export function useDormWise() {
 
   const aksi = useMemo(() => ({
     aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, hapusTransaksi,
-    tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua,
+    tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang,
   }), [aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, hapusTransaksi,
-    tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua]);
+    tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang]);
 
-  return { data, gagalSimpan, dariSimpanan: awal.dariSimpanan, aksi: { ...aksi, tambahOtomatis } };
+  return { data, gagalSimpan, siap, aksi: { ...aksi, tambahOtomatis } };
 }
 
 export type AksiDormWise = ReturnType<typeof useDormWise>["aksi"];

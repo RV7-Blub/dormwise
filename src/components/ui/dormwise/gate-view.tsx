@@ -1,0 +1,140 @@
+import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
+import { FileUp, House, PencilLine, TriangleAlert } from "lucide-react";
+import {
+  bacaKatalogTSV,
+  dataKosong,
+  gabungKatalog,
+  validasiCadangan,
+  type DataDormWise,
+  type Pengaturan,
+} from "@/lib/dormwise";
+import { CALM, ELASTIC } from "./primitives";
+
+/**
+ * Pop-up awal: tampil di atas DormWise yang masih kosong saat pertama kali dibuka
+ * di browser ini. Pilihannya: muat data dari file (cadangan .json atau katalog .tsv,
+ * seperti menu 8 versi konsol) atau biarkan kosong dan isi sendiri.
+ */
+export function GateView({ pengaturan, onMulai }: {
+  pengaturan: Pengaturan;
+  onMulai: (d: DataDormWise, pesan: string) => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const pertamaRef = useRef<HTMLButtonElement>(null);
+  const [galat, setGalat] = useState<string | null>(null);
+  const [membaca, setMembaca] = useState(false);
+  const tampilan = { tema: pengaturan.tema, palet: pengaturan.palet };
+
+  const biarkan = () => onMulai(dataKosong(tampilan), "DormWise siap diisi. Mulai dengan atur anggaran di Pengaturan.");
+
+  useEffect(() => {
+    pertamaRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") biarkan(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const baca = (nama: string, teks: string) => {
+    let obj: unknown = undefined;
+    try { obj = JSON.parse(teks); } catch { /* bukan JSON: coba sebagai katalog TSV */ }
+    if (obj !== undefined) {
+      const d = validasiCadangan(obj);
+      if (!d) { setGalat(`${nama} bukan cadangan DormWise yang dikenali.`); return; }
+      onMulai(d, `Cadangan dimuat: ${d.barang.length} barang, ${d.transaksi.length} transaksi`);
+      return;
+    }
+    const h = bacaKatalogTSV(teks);
+    if (!h.valid.length) {
+      setGalat(h.salah.length
+        ? `Tidak ada baris yang valid di ${nama}. Baris ${h.salah[0].baris}: ${h.salah[0].alasan}.`
+        : `${nama} kosong atau formatnya tidak dikenali.`);
+      return;
+    }
+    const k = gabungKatalog([], h.valid, "ganti");
+    const ditolak = h.salah.length ? `, ${h.salah.length} baris ditolak` : "";
+    onMulai({ ...dataKosong(tampilan), barang: k.barang }, `Katalog dimuat: ${k.barang.length} barang${ditolak}`);
+  };
+
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setGalat(null);
+    if (file.size > 5_000_000) { setGalat("File terlalu besar (maksimal 5 MB)."); return; }
+    setMembaca(true);
+    file.text()
+      .then((t) => baca(file.name, t))
+      .catch(() => setGalat("File tidak bisa dibaca."))
+      .finally(() => setMembaca(false));
+  };
+
+  const opsi = [
+    {
+      id: "file", icon: FileUp, judul: membaca ? "Membaca file…" : "Muat data dari file",
+      desc: "Cadangan .json, atau katalog barang .tsv",
+      onClick: () => fileRef.current?.click(),
+    },
+    {
+      id: "kosong", icon: PencilLine, judul: "Biarkan saja",
+      desc: "Mulai kosong, isi sendiri nanti",
+      onClick: biarkan,
+    },
+  ];
+
+  return (
+    <motion.div
+      className="fixed inset-0 z-[100] grid place-items-center bg-[rgba(10,20,30,.28)] p-4 backdrop-blur-[6px]"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.25 } }}
+      transition={{ duration: 0.35 }}
+    >
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dw-gate-judul"
+        aria-describedby="dw-gate-sub"
+        className="dw-float grid w-full max-w-[420px] gap-5 rounded-[28px] p-6 text-[var(--dw-text)]"
+        initial={{ opacity: 0, scale: 0.92, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.2 } }}
+        transition={{ ...ELASTIC, opacity: { duration: 0.25 } }}
+      >
+        <header className="grid gap-2">
+          <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-[var(--dw-pill)] text-[var(--dw-on-pill)]"><House size={20} aria-hidden="true" /></span>
+          <h2 id="dw-gate-judul" className="text-[20px] font-bold tracking-[-0.02em]">Selamat datang di DormWise</h2>
+          <p id="dw-gate-sub" className="dw-muted text-[13.5px]">Mau muat data yang sudah ada, atau biarkan kosong dulu?</p>
+        </header>
+
+        <div className="grid gap-2">
+          {opsi.map((o, i) => (
+            <button
+              key={o.id}
+              ref={i === 0 ? pertamaRef : undefined}
+              type="button"
+              onClick={o.onClick}
+              disabled={membaca}
+              className={`flex items-center gap-3 rounded-[18px] p-3 text-left transition-colors disabled:opacity-60 ${i === 0 ? "bg-[var(--dw-pill)] text-[var(--dw-on-pill)] hover:opacity-90" : "dw-well hover:brightness-[.97]"}`}
+            >
+              <span className={`grid h-10 w-10 flex-none place-items-center rounded-[12px] ${i === 0 ? "bg-white/15" : "bg-[var(--dw-glass-2)]"}`}><o.icon size={18} aria-hidden="true" /></span>
+              <span className="grid min-w-0">
+                <b className="text-[15px] font-semibold">{o.judul}</b>
+                <span className={`text-[12.5px] ${i === 0 ? "opacity-75" : "dw-muted"}`}>{o.desc}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <input ref={fileRef} type="file" accept=".json,.tsv,.txt,application/json,text/tab-separated-values,text/plain" className="sr-only" onChange={onFile} tabIndex={-1} aria-hidden="true" />
+
+        {galat && (
+          <motion.p role="alert" className="dw-banner" data-s="lewat" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: CALM }}>
+            <TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />{galat}
+          </motion.p>
+        )}
+
+        <p className="dw-faint text-center text-[12px]">Data tersimpan di browser ini saja. Bisa diubah lagi di Pengaturan.</p>
+      </motion.div>
+    </motion.div>
+  );
+}

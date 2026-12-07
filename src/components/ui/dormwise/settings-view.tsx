@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Database, Download, RotateCcw, Trash2, TriangleAlert, Upload } from "lucide-react";
+import { Database, DoorOpen, Download, RotateCcw, Trash2, TriangleAlert, Upload } from "lucide-react";
 import {
   angka,
   bulanValid,
@@ -110,6 +110,9 @@ export function SettingsView({ data, aksi, gagalSimpan, onTema, onPalet, toast }
           </ConfirmButton>
           <ConfirmButton className="dw-btn" confirmLabel="Hapus permanen? Klik lagi" onConfirm={() => { aksi.hapusSemua(); toast("Semua barang, transaksi, dan daftar belanja dihapus"); }}>
             <Trash2 size={16} aria-hidden="true" />Hapus semua data
+          </ConfirmButton>
+          <ConfirmButton className="dw-btn" confirmLabel="Hapus data & kembali? Klik lagi" onConfirm={aksi.keGerbang}>
+            <DoorOpen size={16} aria-hidden="true" />Kembali ke layar awal
           </ConfirmButton>
         </div>
         <p className="dw-faint text-[12.5px]">Memulihkan cadangan atau memuat data contoh akan mengganti data yang sekarang. Ekspor cadangan dulu kalau ragu.</p>

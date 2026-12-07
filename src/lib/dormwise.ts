@@ -336,6 +336,11 @@ export function unduh(namaFile: string, isi: string, tipe: string) {
 /* ── cadangan / penyimpanan ─────────────────────────────────────────────── */
 export const PENGATURAN_AWAL: Pengaturan = { anggaran: 900000, bulanAktif: bulanIni(), nama: "Anak Kos", tema: "light", palet: "pastel" };
 
+/** Kanvas kosong: belum ada barang, transaksi, maupun anggaran. */
+export function dataKosong(p: Partial<Pengaturan> = {}): DataDormWise {
+  return { versi: 1, barang: [], transaksi: [], belanja: [], pengaturan: { ...PENGATURAN_AWAL, anggaran: 0, bulanAktif: bulanIni(), ...p } };
+}
+
 export function validasiCadangan(x: unknown): DataDormWise | null {
   if (!x || typeof x !== "object") return null;
   const d = x as Record<string, unknown>;

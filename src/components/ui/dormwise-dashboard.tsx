@@ -45,6 +45,7 @@ import { ExpenseSheet } from "./dormwise/expense-sheet";
 import { StockView } from "./dormwise/stock-view";
 import { ShoppingView } from "./dormwise/shopping-view";
 import { SettingsView } from "./dormwise/settings-view";
+import { GateView } from "./dormwise/gate-view";
 import type { CatatAwal, ToastTone, View } from "./dormwise/types";
 
 export interface DormWiseDashboardProps {
@@ -61,7 +62,7 @@ const PAGES: Record<View, { label: string; title: string; icon: LucideIcon }> = 
 const ORDER: View[] = ["ringkasan", "pengeluaran", "stok", "belanja", "pengaturan"];
 
 export default function DormWiseDashboard({ className = "" }: DormWiseDashboardProps) {
-  const { data, gagalSimpan, aksi } = useDormWise();
+  const { data, gagalSimpan, siap, aksi } = useDormWise();
   const p = data.pengaturan;
   const reduce = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -170,7 +171,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
         <LiquidGlassDefs />
         <div className="dw-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden lg:absolute" aria-hidden="true"><i /><i /><i /></div>
 
-        <div className="relative mx-auto flex w-full max-w-[100rem] flex-col lg:h-full">
+        <div className="relative mx-auto flex w-full max-w-[100rem] flex-col lg:h-full" inert={!siap} aria-hidden={!siap || undefined}>
           {/* dok: pil gelap di tepi kiri (lg+), bilah di bawah untuk HP */}
           <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:absolute lg:inset-x-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center">
             <motion.nav
@@ -291,6 +292,10 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
         </div>
 
         <ExpenseSheet awal={catat} data={data} onClose={() => setCatat(null)} onBeli={aksi.catatPembelian} onLain={aksi.catatLain} toast={toast} />
+
+        <AnimatePresence>
+          {!siap && <GateView pengaturan={p} onMulai={(d, pesan) => { aksi.mulai(d); setView("ringkasan"); toast(pesan); }} />}
+        </AnimatePresence>
 
         <div className="pointer-events-none fixed inset-x-3 bottom-[92px] z-[90] grid justify-items-center gap-2 lg:bottom-[18px]" role="status" aria-live="polite">
           <AnimatePresence>
