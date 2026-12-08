@@ -128,7 +128,6 @@ export function GateView({ pengaturan, onMulai }: {
         </header>
 
         <label className="grid gap-1.5">
-          <span className="text-[13px] font-semibold">{t("Nama panggilan")} <span className="dw-faint font-normal">{t("(boleh dikosongkan)")}</span></span>
           <span className="relative">
             <UserRound size={16} className="dw-faint pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
@@ -137,11 +136,12 @@ export function GateView({ pengaturan, onMulai }: {
               value={nama}
               maxLength={24}
               autoComplete="nickname"
-              placeholder={t("Misalnya: Rifqi")}
+              placeholder={t("Nama panggilan")}
+              aria-label={t("Nama panggilan")}
               onChange={(e) => setNama(e.target.value)}
             />
           </span>
-          <span className="dw-faint text-[12px]">{t("Dipakai untuk menyapamu di pojok kanan atas.")}</span>
+          <span className="dw-faint text-[12px]">{t("Boleh dikosongkan. Dipakai untuk menyapamu di pojok kanan atas.")}</span>
         </label>
 
         <div className="grid gap-2">
