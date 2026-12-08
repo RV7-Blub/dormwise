@@ -50,6 +50,12 @@ export function SettingsView({ data, aksi, gagalSimpan, onTema, onPalet, toast }
     aksi.aturPengaturan({ anggaran: ang.nilai, bulanAktif: draft.bulan, nama: draft.nama.trim() });
     toast(t("Pengaturan disimpan"));
   };
+  /* Enter di kolom isian = klik Simpan; bar "belum disimpan" tetap muncul seperti biasa */
+  const enterSimpan = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing || !dirty) return;
+    e.preventDefault();
+    simpan();
+  };
 
   const trxAktif = trxBulan(data.transaksi, p.bulanAktif);
   const urutTanggal = (l: Transaksi[]) => [...l].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
@@ -77,13 +83,13 @@ export function SettingsView({ data, aksi, gagalSimpan, onTema, onPalet, toast }
       <Card i={0} title={t("Anggaran bulanan")} sub={t("Dipakai untuk peringatan 90% dan 100%.")}>
         <div className="grid gap-3.5 sm:grid-cols-2">
           <Field label={t("Anggaran per bulan (Rp)")} err={coba ? err.anggaran : null} hint={ang.ok ? rupiah(ang.nilai) : undefined}>
-            <input className={INPUT} inputMode="numeric" value={draft.anggaran} aria-invalid={coba && !!err.anggaran} onChange={(e) => setDraft((d) => ({ ...d, anggaran: e.target.value }))} />
+            <input className={INPUT} inputMode="numeric" value={draft.anggaran} aria-invalid={coba && !!err.anggaran} onKeyDown={enterSimpan} onChange={(e) => setDraft((d) => ({ ...d, anggaran: e.target.value }))} />
           </Field>
           <Field label={t("Bulan yang dipantau")} err={coba ? err.bulan : null} hint={bulanValid(draft.bulan) ? labelBulan(draft.bulan) : undefined}>
-            <input className={INPUT} type="month" value={draft.bulan} aria-invalid={coba && !!err.bulan} onChange={(e) => setDraft((d) => ({ ...d, bulan: e.target.value }))} />
+            <input className={INPUT} type="month" value={draft.bulan} aria-invalid={coba && !!err.bulan} onKeyDown={enterSimpan} onChange={(e) => setDraft((d) => ({ ...d, bulan: e.target.value }))} />
           </Field>
           <Field label={t("Nama panggilan")} err={coba ? err.nama : null} hint={t("Muncul di pojok kanan atas.")} wide>
-            <input className={INPUT} value={draft.nama} maxLength={24} aria-invalid={coba && !!err.nama} onChange={(e) => setDraft((d) => ({ ...d, nama: e.target.value }))} />
+            <input className={INPUT} value={draft.nama} maxLength={24} aria-invalid={coba && !!err.nama} onKeyDown={enterSimpan} onChange={(e) => setDraft((d) => ({ ...d, nama: e.target.value }))} />
           </Field>
         </div>
       </Card>
