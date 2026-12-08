@@ -2,7 +2,7 @@
 
 Versi web dari **DormWise**, aplikasi konsol C untuk **manajemen keuangan bulanan anak kos**: mencatat pengeluaran, memantau anggaran, mengelola stok kebutuhan, dan membuat laporan statistik.
 
-**Coba langsung:** https://rv7-blub.github.io/proyek-baru/
+**Coba langsung:** https://rv7-blub.github.io/dormwise/
 
 Dibuat dengan React, TypeScript, Tailwind CSS v4, dan Motion. Struktur folder mengikuti shadcn (`src/components/ui`). Tampilannya diadaptasi dari dashboard gratis "Corbel" karya Code and Chill.
 
