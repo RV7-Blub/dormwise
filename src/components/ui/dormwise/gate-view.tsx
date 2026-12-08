@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { FileUp, House, Languages, PencilLine, TriangleAlert } from "lucide-react";
+import { FileUp, House, Languages, PencilLine, TriangleAlert, UserRound } from "lucide-react";
 import {
   bacaKatalogTSV,
   dataKosong,
@@ -17,26 +17,35 @@ import { CALM, ELASTIC, Segmented } from "./primitives";
  * Pop-up awal: tampil di atas DormWise yang masih kosong saat pertama kali dibuka
  * di browser ini. Pilihannya: muat data dari file (cadangan .json atau katalog .tsv,
  * seperti menu 8 versi konsol) atau biarkan kosong dan isi sendiri.
+ * Di atasnya ada kolom nama panggilan (boleh kosong): kalau diisi, nama ini yang
+ * dipakai, termasuk saat memuat cadangan yang sudah punya nama.
  */
 export function GateView({ pengaturan, onMulai }: {
   pengaturan: Pengaturan;
   onMulai: (d: DataDormWise, pesan: string) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const pertamaRef = useRef<HTMLButtonElement>(null);
+  const namaRef = useRef<HTMLInputElement>(null);
+  const [nama, setNama] = useState("");
   const [galat, setGalat] = useState<string | null>(null);
   const [membaca, setMembaca] = useState(false);
   const tampilan = { tema: pengaturan.tema, palet: pengaturan.palet };
   const bahasa = useBahasa();
 
-  const biarkan = () => onMulai(dataKosong(tampilan), t("DormWise siap diisi. Mulai dengan atur anggaran di Pengaturan."));
+  /* nama yang diketik menang; kosong = pakai nama yang sudah ada (bawaan atau dari cadangan) */
+  const namaBersih = nama.trim().replace(/[\t\n]/g, " ").slice(0, 24);
+  const pakaiNama = (d: DataDormWise): DataDormWise =>
+    namaBersih ? { ...d, pengaturan: { ...d.pengaturan, nama: namaBersih } } : d;
+  const mulai = (d: DataDormWise, pesan: string) => onMulai(pakaiNama(d), pesan);
+
+  const biarkan = () => mulai(dataKosong(tampilan), t("DormWise siap diisi. Mulai dengan atur anggaran di Pengaturan."));
 
   useEffect(() => {
-    pertamaRef.current?.focus();
+    namaRef.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") biarkan(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nama]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const baca = (nama: string, teks: string) => {
     let obj: unknown = undefined;
@@ -46,7 +55,7 @@ export function GateView({ pengaturan, onMulai }: {
     if (obj !== undefined) {
       const d = validasiCadangan(obj);
       if (!d) { setGalat(t("{nama} bukan cadangan DormWise yang dikenali.", { nama })); return; }
-      onMulai(d, t("Cadangan dimuat: {barang} barang, {trx} transaksi", { barang: d.barang.length, trx: d.transaksi.length }));
+      mulai(d, t("Cadangan dimuat: {barang} barang, {trx} transaksi", { barang: d.barang.length, trx: d.transaksi.length }));
       return;
     }
     const h = bacaKatalogTSV(teks);
@@ -58,7 +67,7 @@ export function GateView({ pengaturan, onMulai }: {
     }
     const k = gabungKatalog([], h.valid, "ganti");
     const ditolak = h.salah.length ? t(", {n} baris ditolak", { n: h.salah.length }) : "";
-    onMulai({ ...dataKosong(tampilan), barang: k.barang }, t("Katalog dimuat: {n} barang", { n: k.barang.length }) + ditolak);
+    mulai({ ...dataKosong(tampilan), barang: k.barang }, t("Katalog dimuat: {n} barang", { n: k.barang.length }) + ditolak);
   };
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -118,11 +127,27 @@ export function GateView({ pengaturan, onMulai }: {
           <p id="dw-gate-sub" className="dw-muted text-[13.5px]">{t("Mau muat data yang sudah ada, atau biarkan kosong dulu?")}</p>
         </header>
 
+        <label className="grid gap-1.5">
+          <span className="text-[13px] font-semibold">{t("Nama panggilan")} <span className="dw-faint font-normal">{t("(boleh dikosongkan)")}</span></span>
+          <span className="relative">
+            <UserRound size={16} className="dw-faint pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            <input
+              ref={namaRef}
+              className="dw-input pl-9"
+              value={nama}
+              maxLength={24}
+              autoComplete="nickname"
+              placeholder={t("Misalnya: Rifqi")}
+              onChange={(e) => setNama(e.target.value)}
+            />
+          </span>
+          <span className="dw-faint text-[12px]">{t("Dipakai untuk menyapamu di pojok kanan atas.")}</span>
+        </label>
+
         <div className="grid gap-2">
           {opsi.map((o, i) => (
             <button
               key={o.id}
-              ref={i === 0 ? pertamaRef : undefined}
               type="button"
               onClick={o.onClick}
               disabled={membaca}
