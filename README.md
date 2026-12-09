@@ -6,6 +6,41 @@ Versi web dari **DormWise**, aplikasi konsol C untuk **manajemen keuangan bulana
 
 Dibuat dengan React, TypeScript, Tailwind CSS v4, dan Motion. Struktur folder mengikuti shadcn (`src/components/ui`). Tampilannya diadaptasi dari dashboard gratis "Corbel" karya Code and Chill.
 
+## Masalah yang diselesaikan
+
+Uang bulanan anak kos sering habis sebelum akhir bulan tanpa jelas larinya ke mana. DormWise membantu
+mengatasi masalah-masalah ini:
+
+| Masalah | Cara DormWise menyelesaikannya |
+|---|---|
+| Uang habis di tengah bulan tanpa terasa | Anggaran bulanan dengan peringatan kuning di 90% dan merah saat terlampaui, plus pratinjau sisa anggaran sebelum transaksi disimpan |
+| Tidak tahu uang paling banyak habis untuk apa | Grafik per bulan, kalender harian, dan donat per kategori di halaman Ringkasan |
+| Kehabisan mi, sabun, atau galon di saat tidak terduga | Stok barang dengan batas minimum, status Menipis/Habis, dan saran jumlah beli |
+| Belanja berlebihan atau lupa barang yang perlu dibeli | Daftar belanja yang terisi otomatis dari stok menipis, lengkap dengan perkiraan biaya dibanding sisa anggaran |
+| Malas mencatat karena ribet | Catat pengeluaran cukup beberapa ketukan, dan barang dari katalog bisa langsung dipilih |
+| Takut data pribadi tersebar | Data hanya tersimpan di browser sendiri, tidak dikirim ke server mana pun, dan bisa dicadangkan ke file |
+
+## Panduan singkat pemakaian
+
+1. **Buka aplikasinya** di https://rv7-blub.github.io/dormwise/. Saat pertama dibuka, isi nama panggilan
+   (boleh dikosongkan), lalu pilih **Muat data dari file** kalau sudah punya cadangan atau katalog Excel,
+   atau **Biarkan saja** untuk mulai dari kosong.
+2. **Atur anggaran**: buka **Pengaturan** → **Anggaran bulanan**, isi uang bulananmu.
+3. **Isi stok barang**: di halaman **Stok**, tekan **Tambah barang**, isi kode, nama, harga, stok sekarang,
+   dan stok minimum.
+4. **Catat setiap pengeluaran**: tekan **Catat pengeluaran**, pilih barang dari katalog atau
+   **Pengeluaran lain** (makan, ojek, dan lain-lain), isi nominalnya, lalu **Simpan**.
+5. **Saat memakai barang**: di **Stok**, tekan **Pakai 1** supaya stoknya berkurang. Barang yang menipis
+   akan diberi tanda.
+6. **Sebelum belanja**: buka **Belanja** → **Isi dari stok menipis**, cek perkiraan biayanya, lalu beli dari
+   daftar.
+7. **Pantau keuangan**: halaman **Ringkasan** menampilkan sisa anggaran, grafik, dan statistik pengeluaran.
+8. **Jangan lupa cadangkan**: **Pengaturan** → **Ekspor** → **Cadangan lengkap**, terutama sebelum ganti HP
+   atau menghapus data browser.
+
+Mau mencoba dulu tanpa mengisi apa-apa? Buka **Pengaturan** → **Muat data contoh** untuk melihat
+aplikasinya terisi data 12 bulan.
+
 ## Menjalankan
 
 ```bash
@@ -53,7 +88,7 @@ Cara kerjanya (`src/lib/i18n.ts`):
 
 Data disimpan otomatis di `localStorage` browser dan tidak dikirim ke server mana pun. Gunakan **Pengaturan → Ekspor → Cadangan lengkap** untuk menyimpan file `.json`, dan **Ringkasan → Impor file** untuk memuatnya lagi.
 
-Saat pertama dibuka, aplikasi berisi data contoh 12 bulan supaya grafik langsung terisi. Hapus lewat **Pengaturan → Hapus semua data**.
+Saat pertama dibuka, muncul pop-up untuk memuat data dari file atau mulai dari kosong. Data contoh 12 bulan bisa dimuat lewat **Pengaturan → Muat data contoh**, dan dihapus lewat **Pengaturan → Hapus semua data**.
 
 ## Struktur
 
