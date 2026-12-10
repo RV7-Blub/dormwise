@@ -120,6 +120,7 @@ export const STYLE = `
 .dw-input::placeholder{color:var(--dw-faint)}
 .dw-input:focus{outline:none;box-shadow:inset 0 0 0 1.5px var(--dw-text)}
 .dw-input[aria-invalid="true"]{box-shadow:inset 0 0 0 1.5px var(--dw-down)}
+.dw-input:disabled{opacity:.65;cursor:not-allowed}
 .dw select.dw-input option{background:var(--dw-float);color:var(--dw-text)}
 .dw-thumb{display:inline-grid;place-items:center;flex:none;font-weight:700;letter-spacing:.02em;
   background:hsl(var(--h) calc(52% * var(--dw-sat)) 85%);color:hsl(var(--h) calc(42% * var(--dw-sat)) 24%)}

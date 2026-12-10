@@ -17,17 +17,22 @@ import {
   type DataDormWise,
 } from "@/lib/dormwise";
 import { t } from "@/lib/i18n";
-import type { InputLain, InputPembelian } from "@/hooks/use-dormwise";
+import type { InputLain, InputPembelian, InputUbah } from "@/hooks/use-dormwise";
 import { EXPO, Field, INPUT, Segmented, Sheet, Switch } from "./primitives";
 import type { CatatAwal, ToastFn } from "./types";
 
-/** Menu 3 "Catat pengeluaran", lengkap dengan pratinjau anggaran sebelum disimpan. */
-export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, toast }: {
+/**
+ * Menu 3 "Catat pengeluaran", lengkap dengan pratinjau anggaran sebelum disimpan.
+ * Dipakai juga untuk mengubah transaksi lama (awal.ubah). Barang dari katalog tidak bisa
+ * ditukar ke barang lain saat diubah, cukup jumlah, harga, tanggal, dan keterangannya.
+ */
+export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, onUbah, toast }: {
   awal: CatatAwal | null;
   data: DataDormWise;
   onClose: () => void;
   onBeli: (x: InputPembelian) => void;
   onLain: (x: InputLain) => void;
+  onUbah: (id: string, x: InputUbah) => void;
   toast: ToastFn;
 }) {
   const [mode, setMode] = useState<"beli" | "lain">("beli");
@@ -42,8 +47,26 @@ export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, toast }: {
   const [ket, setKet] = useState("");
   const [coba, setCoba] = useState(false);
 
+  const edit = !!awal?.ubah;
+  /** Transaksi yang diubah. Bisa hilang di tengah jalan kalau dihapus dari tab lain. */
+  const asli = awal?.ubah ? data.transaksi.find((x) => x.id === awal.ubah) : undefined;
+
   useEffect(() => {
     if (!awal) return;
+    if (asli) {
+      setMode(asli.kode ? "beli" : "lain");
+      setKode(asli.kode);
+      setJumlahT(String(asli.jumlah));
+      setHargaT(String(asli.hargaSatuan));
+      setPerbarui(false);
+      setNama(asli.nama);
+      setKategori(asli.kategori);
+      setTotalT(String(asli.total));
+      setTanggal(asli.tanggal);
+      setKet(asli.keterangan);
+      setCoba(false);
+      return;
+    }
     const k = awal.kode ?? data.barang[0]?.kode ?? "";
     const b = data.barang.find((x) => x.kode === k);
     setMode(data.barang.length ? awal.mode : "lain");
@@ -67,7 +90,7 @@ export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, toast }: {
   const harga = uraikanAngka(hargaT);
   const totalLain = uraikanAngka(totalT, { bolehNol: false });
   const err = {
-    kode: mode === "beli" && !b ? t("Pilih barang dari katalog") : null,
+    kode: mode === "beli" && !b && !edit ? t("Pilih barang dari katalog") : null,
     jumlah: mode === "beli" && !jumlah.ok ? jumlah.pesan : null,
     harga: mode === "beli" && !harga.ok ? harga.pesan : null,
     nama: mode === "lain" ? cekTeks(nama) : null,
@@ -79,17 +102,24 @@ export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, toast }: {
   const total = mode === "beli" ? (jumlah.ok && harga.ok ? jumlah.nilai * harga.nilai : 0) : totalLain.ok ? totalLain.nilai : 0;
 
   const ymT = tanggalValid(tanggal) ? tanggal.slice(0, 7) : data.pengaturan.bulanAktif;
-  const sebelum = totalDari(trxBulan(data.transaksi, ymT));
+  const sebelum = totalDari(trxBulan(data.transaksi, ymT).filter((x) => x.id !== awal?.ubah));
   const anggaran = data.pengaturan.anggaran;
   const stSesudah = statusAnggaran(sebelum + total, anggaran);
   const pSebelum = anggaran > 0 ? Math.min(1, sebelum / anggaran) : 0;
   const pSesudah = anggaran > 0 ? Math.min(1, (sebelum + total) / anggaran) : 0;
-  const dibelanja = b ? data.belanja.find((i) => i.kode === b.kode) : undefined;
+  const stokBaru = asli && b && jumlah.ok ? Math.max(0, b.stok + jumlah.nilai - asli.jumlah) : null;
+  const dibelanja = b && !edit ? data.belanja.find((i) => i.kode === b.kode) : undefined;
 
   const simpan = () => {
     setCoba(true);
+    if (edit && !asli) { toast(t("Transaksi ini sudah dihapus"), "warn"); onClose(); return; }
     if (adaSalah) return;
-    if (mode === "beli" && b && jumlah.ok && harga.ok) {
+    if (asli) {
+      const umum = { tanggal, keterangan: ket };
+      if (mode === "beli" && jumlah.ok && harga.ok) onUbah(asli.id, { ...umum, nama: asli.nama, kategori: asli.kategori, jumlah: jumlah.nilai, hargaSatuan: harga.nilai, total });
+      else onUbah(asli.id, { ...umum, nama, kategori, total, ...(total === asli.total ? { jumlah: asli.jumlah, hargaSatuan: asli.hargaSatuan } : { jumlah: 1, hargaSatuan: total }) });
+      toast(t("Transaksi diubah: {nama} · {uang}", { nama: mode === "beli" ? asli.nama : nama.trim(), uang: rupiah(total) }));
+    } else if (mode === "beli" && b && jumlah.ok && harga.ok) {
       onBeli({ kode: b.kode, jumlah: jumlah.nilai, hargaSatuan: harga.nilai, tanggal, keterangan: ket, perbaruiHarga: perbarui });
       toast(t("Tercatat: {n}× {nama} · {uang}. Stok jadi {stok}.", { n: jumlah.nilai, nama: b.nama, uang: rupiah(total), stok: b.stok + jumlah.nilai }));
     } else if (mode === "lain" && totalLain.ok) {
@@ -105,26 +135,30 @@ export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, toast }: {
     <Sheet
       open={!!awal}
       onClose={onClose}
-      title={t("Catat pengeluaran")}
+      title={edit ? t("Ubah transaksi") : t("Catat pengeluaran")}
       footer={<>
         <button type="button" className="dw-btn dw-btn-ghost" onClick={onClose}>{t("Batal")}</button>
         <button type="button" className="dw-btn dw-btn-ink" onClick={simpan}>{t("Simpan")} {total > 0 ? rupiah(total) : ""}</button>
       </>}
     >
-      <Segmented<"beli" | "lain">
-        label={t("Jenis pengeluaran")}
-        items={[{ id: "beli", label: t("Beli barang") }, { id: "lain", label: t("Pengeluaran lain") }]}
-        value={mode}
-        onChange={(m) => { setMode(m); setCoba(false); }}
-      />
-      <p className="dw-faint -mt-2 text-[13px]">
-        {mode === "beli" ? t("Barang dari katalog stok. Stoknya otomatis bertambah.") : t("Makan di luar, transport, listrik, pulsa, laundry, dan lain-lain.")}
-      </p>
+      {!edit && <>
+        <Segmented<"beli" | "lain">
+          label={t("Jenis pengeluaran")}
+          items={[{ id: "beli", label: t("Beli barang") }, { id: "lain", label: t("Pengeluaran lain") }]}
+          value={mode}
+          onChange={(m) => { setMode(m); setCoba(false); }}
+        />
+        <p className="dw-faint -mt-2 text-[13px]">
+          {mode === "beli" ? t("Barang dari katalog stok. Stoknya otomatis bertambah.") : t("Makan di luar, transport, listrik, pulsa, laundry, dan lain-lain.")}
+        </p>
+      </>}
 
       {mode === "beli" ? (
         <div className="grid gap-3.5 sm:grid-cols-2">
           <Field label={t("Barang")} err={coba ? err.kode : null} wide>
-            {data.barang.length ? (
+            {edit ? (
+              <input className={INPUT} value={asli ? `${asli.nama} · ${asli.kode}` : kode} disabled />
+            ) : data.barang.length ? (
               <select className={INPUT} value={kode} onChange={(e) => { setKode(e.target.value); const nb = data.barang.find((x) => x.kode === e.target.value); if (nb) setHargaT(String(nb.harga)); }}>
                 {data.barang.map((x) => <option key={x.kode} value={x.kode}>{x.nama} · {x.kode} ({t("stok {n}", { n: x.stok })})</option>)}
               </select>
@@ -135,15 +169,16 @@ export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, toast }: {
           <Field label={t("Jumlah")} err={coba ? err.jumlah : null}>
             <input className={INPUT} inputMode="numeric" value={jumlahT} aria-invalid={coba && !!err.jumlah} onChange={(e) => setJumlahT(e.target.value)} />
           </Field>
-          <Field label={t("Harga satuan (Rp)")} err={coba ? err.harga : null} hint={b && harga.ok && harga.nilai !== b.harga ? t("Harga acuan {uang}", { uang: rupiah(b.harga) }) : undefined}>
+          <Field label={t("Harga satuan (Rp)")} err={coba ? err.harga : null} hint={!edit && b && harga.ok && harga.nilai !== b.harga ? t("Harga acuan {uang}", { uang: rupiah(b.harga) }) : undefined}>
             <input className={INPUT} inputMode="numeric" value={hargaT} aria-invalid={coba && !!err.harga} onChange={(e) => setHargaT(e.target.value)} />
           </Field>
-          {b && harga.ok && harga.nilai !== b.harga && (
+          {!edit && b && harga.ok && harga.nilai !== b.harga && (
             <div className="flex items-center justify-between gap-3 sm:col-span-2">
               <span className="text-[13px]">{t("Jadikan {uang} harga acuan baru", { uang: rupiah(harga.nilai) })}</span>
               <Switch on={perbarui} onChange={setPerbarui} label={t("Perbarui harga acuan")} />
             </div>
           )}
+          {b && stokBaru !== null && stokBaru !== b.stok && <p className="dw-banner sm:col-span-2" data-s="info">{t("Stok {nama} ikut disesuaikan: {dari} → {ke}.", { nama: b.nama, dari: b.stok, ke: stokBaru })}</p>}
           {dibelanja && <p className="dw-banner sm:col-span-2" data-s="info">{t("Ada di daftar belanja ({n}). Setelah disimpan, jumlahnya otomatis dicoret.", { n: dibelanja.jumlah })}</p>}
         </div>
       ) : (
@@ -153,7 +188,7 @@ export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, toast }: {
           </Field>
           <Field label={t("Kategori")}>
             <select className={INPUT} value={kategori} onChange={(e) => setKategori(e.target.value)}>
-              {KATEGORI_LAIN.map((k) => <option key={k} value={k}>{labelKategori(k)}</option>)}
+              {(KATEGORI_LAIN.includes(kategori) ? KATEGORI_LAIN : [kategori, ...KATEGORI_LAIN]).map((k) => <option key={k} value={k}>{labelKategori(k)}</option>)}
             </select>
           </Field>
           <Field label={t("Nominal (Rp)")} err={coba ? err.total : null}>

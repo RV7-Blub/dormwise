@@ -54,6 +54,8 @@ const idBaru = () => `t${Date.now().toString(36)}${Math.random().toString(36).sl
 export interface InputPembelian { kode: string; jumlah: number; hargaSatuan: number; tanggal: string; keterangan: string; perbaruiHarga?: boolean }
 export interface InputLain { nama: string; kategori: string; total: number; tanggal: string; keterangan: string }
 
+export type InputUbah = Pick<Transaksi, "nama" | "kategori" | "jumlah" | "hargaSatuan" | "total" | "tanggal" | "keterangan">;
+
 export function useDormWise() {
   const [awal] = useState(muat);
   const [data, setData] = useState<DataDormWise>(() => awal.data ?? dataKosong());
@@ -189,6 +191,18 @@ export function useDormWise() {
     }],
   })), []);
 
+  /** Koreksi transaksi. Kalau jumlah barang katalog berubah, selisihnya diterapkan ke stok. */
+  const ubahTransaksi = useCallback((id: string, x: InputUbah) => setData((d) => {
+    const lama = d.transaksi.find((y) => y.id === id);
+    if (!lama) return d;
+    const selisih = lama.kode ? x.jumlah - lama.jumlah : 0;
+    return {
+      ...d,
+      transaksi: d.transaksi.map((y) => (y.id === id ? { ...y, ...x, nama: x.nama.trim(), keterangan: x.keterangan.trim() } : y)),
+      barang: selisih ? d.barang.map((b) => (b.kode === lama.kode ? { ...b, stok: Math.max(0, b.stok + selisih) } : b)) : d.barang,
+    };
+  }), []);
+
   const hapusTransaksi = useCallback((id: string) => setData((d) => ({ ...d, transaksi: d.transaksi.filter((t) => t.id !== id) })), []);
 
   /* Menu 10: daftar belanja */
@@ -243,9 +257,9 @@ export function useDormWise() {
   const hapusSemua = useCallback(() => setData((d) => ({ versi: 1, barang: [], transaksi: [], belanja: [], pengaturan: d.pengaturan })), []);
 
   const aksi = useMemo(() => ({
-    aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, hapusTransaksi,
+    aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, ubahTransaksi, hapusTransaksi,
     tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak,
-  }), [aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, hapusTransaksi,
+  }), [aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, ubahTransaksi, hapusTransaksi,
     tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak]);
 
   return { data, gagalSimpan, rusak, siap, aksi: { ...aksi, tambahOtomatis } };
