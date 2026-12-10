@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Plus, Search } from "lucide-react";
+import { Pencil, Plus, Search } from "lucide-react";
 import {
   angka,
   hariBerjalan,
@@ -21,11 +21,12 @@ const tr = t;
 import { ConfirmButton, EmptyState, Land, MonthNav, Segmented, Sheet, StatStrip, Thumb } from "./primitives";
 import type { ToastFn } from "./types";
 
-/** Menu 5 "Riwayat pengeluaran": per bulan atau semua bulan, bisa dihapus. "Semua" di filter kategori adalah penanda internal. */
-export function ExpensesView({ data, onBulan, onCatat, onHapus, toast }: {
+/** Menu 5 "Riwayat pengeluaran": per bulan atau semua bulan, bisa diubah dan dihapus. "Semua" di filter kategori adalah penanda internal. */
+export function ExpensesView({ data, onBulan, onCatat, onUbah, onHapus, toast }: {
   data: DataDormWise;
   onBulan: (ym: string) => void;
   onCatat: () => void;
+  onUbah: (x: Transaksi) => void;
   onHapus: (id: string) => void;
   toast: ToastFn;
 }) {
@@ -146,7 +147,7 @@ export function ExpensesView({ data, onBulan, onCatat, onHapus, toast }: {
         title={t("Detail transaksi")}
         footer={buka && <>
           <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { onHapus(buka.id); setBukaId(null); toast(t("Transaksi {nama} dihapus", { nama: buka.nama })); }}>{t("Hapus transaksi")}</ConfirmButton>
-          <button type="button" className="dw-btn dw-btn-ink" onClick={() => setBukaId(null)}>{t("Selesai")}</button>
+          <button type="button" className="dw-btn dw-btn-ink" onClick={() => { setBukaId(null); onUbah(buka); }}><Pencil size={16} aria-hidden="true" />{t("Ubah")}</button>
         </>}
       >
         {buka && (

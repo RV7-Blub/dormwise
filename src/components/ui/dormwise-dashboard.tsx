@@ -289,7 +289,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={view} exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}>
                 {view === "ringkasan" && <DashboardView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onGo={go} onCatat={() => setCatat({ mode: "lain" })} onImpor={() => setImpor(true)} />}
-                {view === "pengeluaran" && <ExpensesView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onCatat={() => setCatat({ mode: "lain" })} onHapus={aksi.hapusTransaksi} toast={toast} />}
+                {view === "pengeluaran" && <ExpensesView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onCatat={() => setCatat({ mode: "lain" })} onUbah={(x) => setCatat({ mode: x.kode ? "beli" : "lain", ubah: x.id })} onHapus={aksi.hapusTransaksi} toast={toast} />}
                 {view === "stok" && <StockView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
                 {view === "belanja" && <ShoppingView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
                 {view === "pengaturan" && <SettingsView data={data} aksi={aksi} gagalSimpan={gagalSimpan} rusak={rusak} onTema={setTema} onPalet={setPalet} toast={toast} />}
@@ -299,7 +299,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
         </div>
 
         <ImportSheet open={impor} data={data} aksi={aksi} onClose={tutupImpor} toast={toast} />
-        <ExpenseSheet awal={catat} data={data} onClose={() => setCatat(null)} onBeli={aksi.catatPembelian} onLain={aksi.catatLain} toast={toast} />
+        <ExpenseSheet awal={catat} data={data} onClose={() => setCatat(null)} onBeli={aksi.catatPembelian} onLain={aksi.catatLain} onUbah={aksi.ubahTransaksi} toast={toast} />
 
         <AnimatePresence>
           {!siap && <GateView pengaturan={p} rusak={rusak} onMulai={(d, pesan) => { aksi.mulai(d); setView("ringkasan"); toast(pesan); }} />}

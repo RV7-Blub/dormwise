@@ -9,4 +9,6 @@ export interface CatatAwal {
   kode?: string;
   jumlah?: number;
   dariBelanja?: boolean;
+  /** id transaksi yang diubah; kosong = mencatat transaksi baru. */
+  ubah?: string;
 }

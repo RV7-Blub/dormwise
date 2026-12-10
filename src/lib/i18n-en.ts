@@ -28,7 +28,6 @@ export const EN: Kamus = {
   "Batal": "Cancel",
   "Batalkan": "Discard",
   "Simpan": "Save",
-  "Selesai": "Done",
   "Tutup": "Close",
   "Hapus": "Delete",
   "Catat": "Add",
@@ -447,6 +446,13 @@ export const EN: Kamus = {
   "Dipisah koma, seharusnya dipisah TAB": "Separated by commas, should be separated by tabs",
   "Kolom kurang: wajib kode, nama, kategori, harga": "Missing columns: code, name, category, price are required",
   "Kode {kode} muncul dua kali": "Code {kode} appears twice",
+
+  /* ubah transaksi */
+  "Ubah": "Edit",
+  "Ubah transaksi": "Edit transaction",
+  "Transaksi diubah: {nama} · {uang}": "Transaction updated: {nama} · {uang}",
+  "Transaksi ini sudah dihapus": "This transaction has already been deleted",
+  "Stok {nama} ikut disesuaikan: {dari} → {ke}.": "{nama} stock will be adjusted too: {dari} → {ke}.",
 
   /* data tidak terbaca & ganti bulan */
   "data-rusak": "unreadable-data",
