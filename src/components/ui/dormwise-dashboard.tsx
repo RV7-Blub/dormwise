@@ -65,7 +65,7 @@ const PAGES: Record<View, { label: string; title: string; icon: LucideIcon }> = 
 const ORDER: View[] = ["ringkasan", "pengeluaran", "stok", "belanja", "pengaturan"];
 
 export default function DormWiseDashboard({ className = "" }: DormWiseDashboardProps) {
-  const { data, gagalSimpan, siap, aksi } = useDormWise();
+  const { data, gagalSimpan, rusak, siap, aksi } = useDormWise();
   /* bahasa aktif: komponen ini dirender ulang saat bahasa diganti, anak-anaknya ikut */
   const bahasa = useBahasa();
   const p = data.pengaturan;
@@ -292,7 +292,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
                 {view === "pengeluaran" && <ExpensesView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onCatat={() => setCatat({ mode: "lain" })} onHapus={aksi.hapusTransaksi} toast={toast} />}
                 {view === "stok" && <StockView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
                 {view === "belanja" && <ShoppingView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
-                {view === "pengaturan" && <SettingsView data={data} aksi={aksi} gagalSimpan={gagalSimpan} onTema={setTema} onPalet={setPalet} toast={toast} />}
+                {view === "pengaturan" && <SettingsView data={data} aksi={aksi} gagalSimpan={gagalSimpan} rusak={rusak} onTema={setTema} onPalet={setPalet} toast={toast} />}
               </motion.div>
             </AnimatePresence>
           </main>
@@ -302,7 +302,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
         <ExpenseSheet awal={catat} data={data} onClose={() => setCatat(null)} onBeli={aksi.catatPembelian} onLain={aksi.catatLain} toast={toast} />
 
         <AnimatePresence>
-          {!siap && <GateView pengaturan={p} onMulai={(d, pesan) => { aksi.mulai(d); setView("ringkasan"); toast(pesan); }} />}
+          {!siap && <GateView pengaturan={p} rusak={rusak} onMulai={(d, pesan) => { aksi.mulai(d); setView("ringkasan"); toast(pesan); }} />}
         </AnimatePresence>
 
         <div className="pointer-events-none fixed inset-x-3 bottom-[92px] z-[90] grid justify-items-center gap-2 lg:bottom-[18px]" role="status" aria-live="polite">

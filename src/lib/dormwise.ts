@@ -350,6 +350,9 @@ export function unduh(namaFile: string, isi: string, tipe: string) {
   }
 }
 
+/** Simpan salinan data yang tidak terbaca ke file, apa adanya. */
+export const unduhRusak = (raw: string) => unduh(`dormwise-${t("data-rusak")}-${hariIni()}.json`, raw, "application/json");
+
 /* ── cadangan / penyimpanan ─────────────────────────────────────────────── */
 export const PENGATURAN_AWAL: Pengaturan = { anggaran: 900000, bulanAktif: bulanIni(), nama: "Anak Kos", tema: "light", palet: "pastel" };
 

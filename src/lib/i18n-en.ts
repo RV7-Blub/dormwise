@@ -447,4 +447,13 @@ export const EN: Kamus = {
   "Dipisah koma, seharusnya dipisah TAB": "Separated by commas, should be separated by tabs",
   "Kolom kurang: wajib kode, nama, kategori, harga": "Missing columns: code, name, category, price are required",
   "Kode {kode} muncul dua kali": "Code {kode} appears twice",
+
+  /* data tidak terbaca & ganti bulan */
+  "data-rusak": "unreadable-data",
+  "Data DormWise di browser ini tidak bisa dibaca. Unduh salinannya dulu kalau masih penting, atau muat cadangan terakhirmu.": "The DormWise data in this browser can't be read. Download a copy first if you still need it, or load your latest backup.",
+  "Ada data lama yang tidak bisa dibaca sepenuhnya. Salinan aslinya masih disimpan.": "Some older data couldn't be fully read. The original copy is still kept.",
+  "Unduh salinan": "Download copy",
+  "Hapus salinan": "Delete copy",
+  "Salinan dihapus": "Copy deleted",
+  "{bulan}. Otomatis pindah saat ganti bulan.": "{bulan}. Moves on automatically each new month.",
 };

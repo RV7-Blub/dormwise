@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  bulanIni,
   buatDataContoh,
   dataKosong,
   perluBeli,
@@ -16,15 +17,36 @@ import { t } from "@/lib/i18n";
 /** Menu 9 versi web: data disimpan otomatis di localStorage browser. */
 const KUNCI = "dormwise:data:v1";
 
-/** null artinya belum pernah dipakai di browser ini: tampilkan gerbang awal. */
-function muat(): DataDormWise | null {
+/** Salinan data yang tidak terbaca, supaya tidak hilang tertimpa data baru. */
+const KUNCI_RUSAK = "dormwise:data:rusak";
+/** Bulan kalender (YYYY-MM) saat DormWise terakhir dibuka. */
+const KUNCI_BULAN = "dormwise:bulan-terakhir";
+
+const ambil = (kunci: string) => { try { return window.localStorage.getItem(kunci); } catch { return null; } };
+const taruh = (kunci: string, isi: string) => { try { window.localStorage.setItem(kunci, isi); } catch { /* penuh atau diblokir */ } };
+
+/** data null = tidak terbaca. utuh false = ada isi yang tidak lolos validasi, jadi teks aslinya perlu disalin. */
+function uraikan(raw: string): { data: DataDormWise | null; utuh: boolean } {
   try {
-    const raw = window.localStorage.getItem(KUNCI);
-    if (raw) return validasiCadangan(JSON.parse(raw));
+    const asli = JSON.parse(raw);
+    const data = validasiCadangan(asli);
+    const utuh = !!data && (["barang", "transaksi", "belanja"] as const).every((k) => data[k].length === asli[k].length);
+    return { data, utuh };
   } catch {
-    /* data rusak atau storage diblokir: kembali ke gerbang awal */
+    return { data: null, utuh: false };
   }
-  return null;
+}
+
+const keBulanIni = (d: DataDormWise): DataDormWise =>
+  d.pengaturan.bulanAktif === bulanIni() ? d : { ...d, pengaturan: { ...d.pengaturan, bulanAktif: bulanIni() } };
+
+/** data null artinya belum pernah dipakai di browser ini (atau tidak terbaca): tampilkan gerbang awal. */
+function muat(): { raw: string | null; data: DataDormWise | null; rusak: string | null; rusakBaru: boolean } {
+  const raw = ambil(KUNCI);
+  const h = raw ? uraikan(raw) : { data: null, utuh: true };
+  /* bulan kalender berganti sejak terakhir dibuka: pindah ke bulan ini. Di bulan yang sama, pilihan pengguna dipertahankan. */
+  const data = h.data && ambil(KUNCI_BULAN) !== bulanIni() ? keBulanIni(h.data) : h.data;
+  return { raw, data, rusak: h.utuh ? ambil(KUNCI_RUSAK) : raw, rusakBaru: !h.utuh };
 }
 
 const idBaru = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -34,26 +56,90 @@ export interface InputLain { nama: string; kategori: string; total: number; tang
 
 export function useDormWise() {
   const [awal] = useState(muat);
-  const [data, setData] = useState<DataDormWise>(() => awal ?? dataKosong());
+  const [data, setData] = useState<DataDormWise>(() => awal.data ?? dataKosong());
   /** false selama gerbang awal tampil; data baru disimpan setelah pengguna memilih. */
-  const [siap, setSiap] = useState(awal !== null);
+  const [siap, setSiap] = useState(awal.data !== null);
   const [gagalSimpan, setGagalSimpan] = useState(false);
+  const [rusak, setRusak] = useState(awal.rusak);
+  /** Isi localStorage yang terakhir dibaca/ditulis tab ini. Kalau berbeda, berarti tab lain yang mengubahnya. */
+  const rawTerakhir = useRef(awal.raw);
+  /** Data yang datang dari tab lain: sudah tersimpan, jadi tidak perlu ditulis ulang. */
+  const dariTabLain = useRef<DataDormWise | null>(null);
+
+  /* harus sebelum efek simpan: salin dulu data yang tidak terbaca, baru boleh ditimpa */
+  useEffect(() => {
+    if (awal.rusakBaru && awal.raw) taruh(KUNCI_RUSAK, awal.raw);
+  }, [awal]);
 
   useEffect(() => {
-    if (!siap) return;
+    if (!siap || data === dariTabLain.current) return;
     try {
-      window.localStorage.setItem(KUNCI, JSON.stringify(data));
+      const raw = JSON.stringify(data);
+      window.localStorage.setItem(KUNCI, raw);
+      rawTerakhir.current = raw;
       setGagalSimpan(false);
     } catch {
       setGagalSimpan(true);
     }
   }, [data, siap]);
 
+  /* ikuti perubahan dari tab lain, supaya tab ini tidak menimpanya dengan data lama */
+  useEffect(() => {
+    const selaraskan = () => {
+      let raw: string | null;
+      try { raw = window.localStorage.getItem(KUNCI); } catch { return; }
+      if (raw === rawTerakhir.current) return;
+      if (raw === null) {
+        /* tab lain kembali ke layar awal */
+        rawTerakhir.current = null;
+        setData((d) => dataKosong({ tema: d.pengaturan.tema, palet: d.pengaturan.palet }));
+        setSiap(false);
+        return;
+      }
+      const baru = uraikan(raw).data;
+      if (!baru) return;
+      rawTerakhir.current = raw;
+      dariTabLain.current = baru;
+      setData(baru);
+      setSiap(true);
+      setGagalSimpan(false);
+    };
+    /* bulan berganti saat DormWise dibiarkan terbuka */
+    let bulan = bulanIni();
+    taruh(KUNCI_BULAN, bulan);
+    const cekBulan = () => {
+      if (bulanIni() === bulan) return;
+      bulan = bulanIni();
+      taruh(KUNCI_BULAN, bulan);
+      setData(keBulanIni);
+    };
+    /* tab yang sempat dibekukan browser bisa melewatkan event storage, jadi dicek lagi saat dibuka */
+    const bangun = () => { if (document.visibilityState === "visible") { selaraskan(); cekBulan(); } };
+    const onStorage = (e: StorageEvent) => { if (e.key === KUNCI || e.key === null) selaraskan(); };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", bangun);
+    window.addEventListener("pageshow", bangun);
+    document.addEventListener("visibilitychange", bangun);
+    const jam = window.setInterval(bangun, 60_000);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", bangun);
+      window.removeEventListener("pageshow", bangun);
+      document.removeEventListener("visibilitychange", bangun);
+      window.clearInterval(jam);
+    };
+  }, []);
+
+  const buangRusak = useCallback(() => {
+    try { window.localStorage.removeItem(KUNCI_RUSAK); } catch { /* abaikan */ }
+    setRusak(null);
+  }, []);
+
   /** Gerbang awal: mulai dengan data pilihan (kosong, dari file, atau contoh). */
-  const mulai = useCallback((d: DataDormWise) => { setData(d); setSiap(true); }, []);
+  const mulai = useCallback((d: DataDormWise) => { setData(keBulanIni(d)); setSiap(true); }, []);
   /** Kembali ke gerbang awal; data di browser ini dihapus, tema & palet dipertahankan. */
   const keGerbang = useCallback(() => {
-    try { window.localStorage.removeItem(KUNCI); } catch { /* abaikan */ }
+    try { window.localStorage.removeItem(KUNCI); rawTerakhir.current = null; } catch { /* abaikan */ }
     setData((d) => dataKosong({ tema: d.pengaturan.tema, palet: d.pengaturan.palet }));
     setSiap(false);
   }, []);
@@ -148,7 +234,8 @@ export function useDormWise() {
     belanja: d.belanja.filter((i) => barang.some((b) => b.kode === i.kode)),
   })), []);
 
-  const gantiSemua = useCallback((baru: DataDormWise) => setData(baru), []);
+  /** Cadangan lama menyimpan bulan lama; setelah dimuat tetap mulai dari bulan ini. */
+  const gantiSemua = useCallback((baru: DataDormWise) => setData(keBulanIni(baru)), []);
   const muatContoh = useCallback(() => setData((d) => {
     const c = buatDataContoh();
     return { ...c, pengaturan: { ...c.pengaturan, tema: d.pengaturan.tema, palet: d.pengaturan.palet, nama: d.pengaturan.nama } };
@@ -157,11 +244,11 @@ export function useDormWise() {
 
   const aksi = useMemo(() => ({
     aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, hapusTransaksi,
-    tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang,
+    tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak,
   }), [aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, hapusTransaksi,
-    tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang]);
+    tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak]);
 
-  return { data, gagalSimpan, siap, aksi: { ...aksi, tambahOtomatis } };
+  return { data, gagalSimpan, rusak, siap, aksi: { ...aksi, tambahOtomatis } };
 }
 
 export type AksiDormWise = ReturnType<typeof useDormWise>["aksi"];

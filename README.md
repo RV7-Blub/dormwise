@@ -90,6 +90,10 @@ Data disimpan otomatis di `localStorage` browser dan tidak dikirim ke server man
 
 Saat pertama dibuka, muncul pop-up untuk memuat data dari file atau mulai dari kosong. Data contoh 12 bulan bisa dimuat lewat **Pengaturan → Muat data contoh**, dan dihapus lewat **Pengaturan → Hapus semua data**.
 
+- **Ganti bulan**: saat bulan kalender berganti, bulan aktif otomatis pindah ke bulan ini. Form catat pengeluaran selalu mulai dari tanggal hari ini.
+- **Beberapa tab**: perubahan di satu tab langsung diikuti tab lain, jadi catatan tidak saling menimpa.
+- **Data tidak terbaca**: salinan aslinya disimpan (`dormwise:data:rusak`) dan bisa diunduh dari layar awal atau **Pengaturan → Data**.
+
 ## Struktur
 
 ```
