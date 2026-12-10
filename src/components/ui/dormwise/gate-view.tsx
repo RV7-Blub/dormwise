@@ -5,6 +5,7 @@ import {
   bacaKatalogTSV,
   dataKosong,
   gabungKatalog,
+  unduhRusak,
   validasiCadangan,
   type DataDormWise,
   type Pengaturan,
@@ -20,8 +21,10 @@ import { CALM, ELASTIC, Segmented } from "./primitives";
  * Di atasnya ada kolom nama panggilan (boleh kosong): kalau diisi, nama ini yang
  * dipakai, termasuk saat memuat cadangan yang sudah punya nama.
  */
-export function GateView({ pengaturan, onMulai }: {
+export function GateView({ pengaturan, rusak, onMulai }: {
   pengaturan: Pengaturan;
+  /** Teks asli data yang tidak terbaca, kalau ada. */
+  rusak: string | null;
   onMulai: (d: DataDormWise, pesan: string) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -109,7 +112,7 @@ export function GateView({ pengaturan, onMulai }: {
         aria-modal="true"
         aria-labelledby="dw-gate-judul"
         aria-describedby="dw-gate-sub"
-        className="dw-float grid w-full max-w-[420px] gap-5 rounded-[28px] p-6 text-[var(--dw-text)]"
+        className="dw-float dw-scroll grid max-h-[calc(100dvh-32px)] w-full max-w-[420px] gap-5 overflow-y-auto rounded-[28px] p-6 text-[var(--dw-text)]"
         initial={{ opacity: 0, scale: 0.92, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.2 } }}
@@ -126,6 +129,16 @@ export function GateView({ pengaturan, onMulai }: {
           <h2 id="dw-gate-judul" className="text-[20px] font-bold tracking-[-0.02em]">{t("Selamat datang di DormWise")}</h2>
           <p id="dw-gate-sub" className="dw-muted text-[13.5px]">{t("Mau muat data yang sudah ada, atau biarkan kosong dulu?")}</p>
         </header>
+
+        {rusak && (
+          <div role="alert" className="dw-banner" data-s="lewat">
+            <TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />
+            <span className="grid justify-items-start gap-2">
+              {t("Data DormWise di browser ini tidak bisa dibaca. Unduh salinannya dulu kalau masih penting, atau muat cadangan terakhirmu.")}
+              <button type="button" className="dw-btn dw-btn-sm" onClick={() => unduhRusak(rusak)}>{t("Unduh salinan")}</button>
+            </span>
+          </div>
+        )}
 
         <label className="grid gap-1.5">
           <span className="relative">

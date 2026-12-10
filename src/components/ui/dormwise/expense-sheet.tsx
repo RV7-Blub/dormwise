@@ -54,8 +54,8 @@ export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, toast }: {
     setNama("");
     setKategori(KATEGORI_LAIN[0]);
     setTotalT("");
-    const kini = hariIni();
-    setTanggal(kini.startsWith(data.pengaturan.bulanAktif) || data.pengaturan.bulanAktif > kini.slice(0, 7) ? kini : `${data.pengaturan.bulanAktif}-01`);
+    /* selalu hari ini, walau sedang melihat bulan lain, supaya tidak tercatat di bulan yang salah */
+    setTanggal(hariIni());
     setKet(awal.dariBelanja ? t("Dari daftar belanja") : "");
     setCoba(false);
     // hanya saat lembar dibuka

@@ -11,6 +11,7 @@ import {
   rupiah,
   trxBulan,
   unduh,
+  unduhRusak,
   uraikanAngka,
   type DataDormWise,
   type Transaksi,
@@ -23,10 +24,11 @@ import { CALM, Card, ConfirmButton, Field, INPUT, PalettePicker, Row, Segmented 
 import type { ToastFn } from "./types";
 
 /** Menu 1 (anggaran & bulan aktif), tampilan, dan menu 9 (simpan / ekspor data). Impor ada di Ringkasan. */
-export function SettingsView({ data, aksi, gagalSimpan, onTema, onPalet, toast }: {
+export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, toast }: {
   data: DataDormWise;
   aksi: AksiDormWise;
   gagalSimpan: boolean;
+  rusak: string | null;
   onTema: (t: Tema, el?: HTMLElement | null) => void;
   onPalet: (p: Palet) => void;
   toast: ToastFn;
@@ -85,7 +87,7 @@ export function SettingsView({ data, aksi, gagalSimpan, onTema, onPalet, toast }
           <Field label={t("Anggaran per bulan (Rp)")} err={coba ? err.anggaran : null} hint={ang.ok ? rupiah(ang.nilai) : undefined}>
             <input className={INPUT} inputMode="numeric" value={draft.anggaran} aria-invalid={coba && !!err.anggaran} onKeyDown={enterSimpan} onChange={(e) => setDraft((d) => ({ ...d, anggaran: e.target.value }))} />
           </Field>
-          <Field label={t("Bulan yang dipantau")} err={coba ? err.bulan : null} hint={bulanValid(draft.bulan) ? labelBulan(draft.bulan) : undefined}>
+          <Field label={t("Bulan yang dipantau")} err={coba ? err.bulan : null} hint={bulanValid(draft.bulan) ? t("{bulan}. Otomatis pindah saat ganti bulan.", { bulan: labelBulan(draft.bulan) }) : undefined}>
             <input className={INPUT} type="month" value={draft.bulan} aria-invalid={coba && !!err.bulan} onKeyDown={enterSimpan} onChange={(e) => setDraft((d) => ({ ...d, bulan: e.target.value }))} />
           </Field>
           <Field label={t("Nama panggilan")} err={coba ? err.nama : null} hint={t("Muncul di pojok kanan atas.")} wide>
@@ -115,6 +117,18 @@ export function SettingsView({ data, aksi, gagalSimpan, onTema, onPalet, toast }
       <Card i={2} title={t("Data")} sub={t("Tersimpan otomatis di browser ini, tidak dikirim ke mana pun.")} className="xl:col-span-2">
         {gagalSimpan && (
           <p className="dw-banner" data-s="lewat"><TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />{t("Browser menolak menyimpan data (mode privat atau penyimpanan penuh). Ekspor cadangan supaya data tidak hilang.")}</p>
+        )}
+        {rusak && (
+          <div className="dw-banner" data-s="waspada">
+            <TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />
+            <span className="grid gap-2">
+              {t("Ada data lama yang tidak bisa dibaca sepenuhnya. Salinan aslinya masih disimpan.")}
+              <span className="flex flex-wrap gap-2">
+                <button type="button" className="dw-btn dw-btn-sm" onClick={() => unduhRusak(rusak)}>{t("Unduh salinan")}</button>
+                <ConfirmButton className="dw-btn dw-btn-sm" confirmLabel={t("Hapus permanen? Klik lagi")} onConfirm={() => { aksi.buangRusak(); toast(t("Salinan dihapus")); }}>{t("Hapus salinan")}</ConfirmButton>
+              </span>
+            </span>
+          </div>
         )}
         <div className="flex flex-wrap items-center gap-3">
           <span className="dw-well grid h-11 w-11 flex-none place-items-center rounded-[14px]"><Database size={20} aria-hidden="true" /></span>
