@@ -26,8 +26,11 @@ export function ShoppingView({ data, aksi, onCatat, toast }: { data: DataDormWis
     return b ? [{ ...i, b }] : [];
   });
   const perkiraan = rows.reduce((s, r) => s + r.jumlah * r.b.harga, 0);
+  /* anggaran 0 = belum diatur: jangan hitung sisa, supaya tidak muncul peringatan palsu */
+  const adaAnggaran = data.pengaturan.anggaran > 0;
   const sisa = data.pengaturan.anggaran - totalDari(trxBulan(data.transaksi, ym));
   const setelah = sisa - perkiraan;
+  const kosong = () => "—";
 
   const otomatis = () => {
     const n = aksi.tambahOtomatis();
@@ -39,8 +42,8 @@ export function ShoppingView({ data, aksi, onCatat, toast }: { data: DataDormWis
       <StatStrip items={[
         { label: t("Barang di daftar"), value: rows.length, format: angka, meta: t("{n} pcs total", { n: angka(rows.reduce((s, r) => s + r.jumlah, 0)) }) },
         { label: t("Perkiraan biaya"), value: perkiraan, format: rupiah, meta: t("pakai harga acuan terbaru") },
-        { label: t("Sisa anggaran {bulan}", { bulan: labelBulan(ym, true) }), value: sisa, format: rupiah, meta: t("sebelum belanja") },
-        { label: t("Sisa setelah belanja"), value: setelah, format: rupiah, meta: setelah < 0 ? <span className="font-semibold text-[var(--dw-down)]">{t("anggaran tidak cukup")}</span> : t("masih cukup") },
+        { label: t("Sisa anggaran {bulan}", { bulan: labelBulan(ym, true) }), value: adaAnggaran ? sisa : 0, format: adaAnggaran ? rupiah : kosong, meta: adaAnggaran ? t("sebelum belanja") : t("anggaran belum diatur") },
+        { label: t("Sisa setelah belanja"), value: adaAnggaran ? setelah : 0, format: adaAnggaran ? rupiah : kosong, meta: !adaAnggaran ? t("atur di Pengaturan") : setelah < 0 ? <span className="font-semibold text-[var(--dw-down)]">{t("anggaran tidak cukup")}</span> : t("masih cukup") },
       ]} />
 
       <motion.div className="flex flex-wrap items-center gap-2" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}>
@@ -49,7 +52,7 @@ export function ShoppingView({ data, aksi, onCatat, toast }: { data: DataDormWis
         {rows.length > 0 && <ConfirmButton className="dw-btn dw-btn-ghost sm:ml-auto" confirmLabel={t("Kosongkan semua? Klik lagi")} onConfirm={() => { aksi.kosongkanBelanja(); toast(t("Daftar belanja dikosongkan")); }}>{t("Kosongkan")}</ConfirmButton>}
       </motion.div>
 
-      {rows.length > 0 && setelah < 0 && (
+      {rows.length > 0 && adaAnggaran && setelah < 0 && (
         <p className="dw-banner" data-s="lewat"><TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />{t("Perkiraan belanja melebihi sisa anggaran sebesar {uang}. Pertimbangkan mengurangi jumlah atau menunda barang yang belum mendesak.", { uang: rupiah(-setelah) })}</p>
       )}
 
