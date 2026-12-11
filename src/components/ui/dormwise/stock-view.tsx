@@ -57,6 +57,9 @@ export function StockView({ data, aksi, onCatat, toast }: { data: DataDormWise; 
     else toast(t("Pemakaian dicatat: {nama} −{n}, sisa {sisa}", { nama: b.nama, n, sisa }));
   };
   const keBelanja = (b: Barang) => {
+    /* sudah di daftar: jangan menambah lagi setiap diklik */
+    const ada = data.belanja.find((i) => i.kode === b.kode);
+    if (ada) { toast(t("{nama} sudah di daftar belanja ({n}). Ubah jumlahnya di halaman Belanja.", { nama: b.nama, n: ada.jumlah })); return; }
     aksi.tambahBelanja(b.kode, saranJumlahBeli(b));
     toast(t("{nama} masuk daftar belanja ({n})", { nama: b.nama, n: saranJumlahBeli(b) }));
   };

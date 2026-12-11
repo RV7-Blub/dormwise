@@ -282,7 +282,8 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
               >
                 <span className="dw-ping relative h-[7px] w-[7px] rounded-full bg-current" aria-hidden="true" />
                 <span className="font-medium max-md:hidden">{t("Sisa {bulan}", { bulan: labelBulan(ym, true) })}</span>
-                <Count value={st.sisa} format={rupiah} duration={0.9} />
+                {/* anggaran 0 = belum diatur: jangan tampilkan sisa minus */}
+                {data.pengaturan.anggaran > 0 ? <Count value={st.sisa} format={rupiah} duration={0.9} /> : <span>{t("belum diatur")}</span>}
               </div>
             </div>
 

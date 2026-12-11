@@ -592,8 +592,8 @@ export function DashboardView({ data, onBulan, onGo, onCatat, onImpor }: { data:
               badge={<Delta v={delta} good={(delta ?? 0) <= 0} />} sub={berjalan ? t("vs periode sama bulan lalu") : t("vs bulan lalu")} more={t("Lihat riwayat")} onMore={() => onGo("pengeluaran")}>
               <MiniBars values={last3} />
             </KpiTile>
-            <KpiTile i={1} tone="mint" label={t("Sisa anggaran")} tip={t("Anggaran bulanan dikurangi pengeluaran bulan aktif.")} value={st.sisa} format={rupiah}
-              badge={<span className="dw-badge" data-s={st.level}>{t("{persen} terpakai", { persen: persen(st.rasio) })}</span>} more={t("Atur anggaran")} onMore={() => onGo("pengaturan")}>
+            <KpiTile i={1} tone="mint" label={t("Sisa anggaran")} tip={t("Anggaran bulanan dikurangi pengeluaran bulan aktif.")} value={p.anggaran > 0 ? st.sisa : 0} format={p.anggaran > 0 ? rupiah : () => "—"}
+              badge={p.anggaran > 0 ? <span className="dw-badge" data-s={st.level}>{t("{persen} terpakai", { persen: persen(st.rasio) })}</span> : <span>{t("anggaran belum diatur")}</span>} more={t("Atur anggaran")} onMore={() => onGo("pengaturan")}>
               <MiniRing share={st.rasio} />
             </KpiTile>
             <KpiTile i={2} tone="lemon" label={t("Rata-rata per hari")} tip={t("Pengeluaran dibagi jumlah hari yang sudah berjalan.")} value={avgHari} format={rupiah}

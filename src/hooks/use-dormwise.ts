@@ -151,8 +151,11 @@ export function useDormWise() {
   const simpanBarang = useCallback((b: Barang, kodeLama?: string) => setData((d) => {
     const lama = kodeLama ?? b.kode;
     const barang = [...d.barang.filter((x) => x.kode !== lama), b].sort(urutKode);
-    const belanja = lama !== b.kode ? d.belanja.map((i) => (i.kode === lama ? { ...i, kode: b.kode } : i)) : d.belanja;
-    return { ...d, barang, belanja };
+    if (lama === b.kode) return { ...d, barang };
+    /* kode diganti: daftar belanja dan riwayat transaksi ikut pindah ke kode baru, supaya stok & statistik tetap nyambung */
+    const belanja = d.belanja.map((i) => (i.kode === lama ? { ...i, kode: b.kode } : i));
+    const transaksi = d.transaksi.map((x) => (x.kode === lama ? { ...x, kode: b.kode } : x));
+    return { ...d, barang, belanja, transaksi };
   }), []);
 
   const hapusBarang = useCallback((kode: string) => setData((d) => ({

@@ -67,7 +67,11 @@ export const rupiah = (n: number) => `${n < 0 ? "−" : ""}Rp ${Math.abs(Math.ro
 export function rupiahRingkas(n: number) {
   const a = Math.abs(n);
   const s = n < 0 ? "−" : "";
-  if (a >= 1e6) return `${s}Rp ${desimal(a / 1e6, a >= 1e7 ? 0 : 1)}${t(" jt")}`;
+  /* dibulatkan dulu baru dipilih satuannya: 999.500 jadi "1,0 jt", bukan "1000 rb" */
+  if (a >= 1e6 || Math.round(a / 1e3) >= 1000) {
+    const jt = a / 1e6;
+    return `${s}Rp ${desimal(jt, Math.round(jt * 10) / 10 >= 10 ? 0 : 1)}${t(" jt")}`;
+  }
   if (a >= 1e3) return `${s}Rp ${Math.round(a / 1e3)}${t(" rb")}`;
   return rupiah(n);
 }
