@@ -16,6 +16,7 @@ mengatasi masalah-masalah ini:
 | Uang habis di tengah bulan tanpa terasa | Anggaran bulanan dengan peringatan kuning di 90% dan merah saat terlampaui, plus pratinjau sisa anggaran sebelum transaksi disimpan |
 | Tidak tahu sebenarnya uang masih sisa berapa | Catat pemasukan (kiriman orang tua, beasiswa, kerja paruh waktu), lalu kartu **Arus kas** menghitung pemasukan − pengeluaran bulan ini |
 | Lupa bayar kos, wifi, atau iuran | **Tagihan rutin** bulanan/mingguan: diingatkan saat jatuh tempo (di Ringkasan dan lonceng), tinggal tekan *Sudah bayar* (otomatis tercatat sebagai pengeluaran) atau *Lewati*, plus sisa tagihan sampai akhir bulan |
+| Satu kategori (misalnya jajan) diam-diam menghabiskan anggaran | **Anggaran per kategori**: batas bulanan tiap kategori dengan saran dari rata-rata 3 bulan, bar terpakai vs batas, perkiraan akhir bulan, dan peringatan di 90% / lewat batas |
 | Tidak tahu uang paling banyak habis untuk apa | Grafik per bulan, kalender harian, dan donat per kategori di halaman Ringkasan |
 | Kehabisan mi, sabun, atau galon di saat tidak terduga | Stok barang dengan batas minimum, status Menipis/Habis, dan saran jumlah beli |
 | Belanja berlebihan atau lupa barang yang perlu dibeli | Daftar belanja yang terisi otomatis dari stok menipis, lengkap dengan perkiraan biaya dibanding sisa anggaran |
@@ -27,7 +28,8 @@ mengatasi masalah-masalah ini:
 1. **Buka aplikasinya** di https://rv7-blub.github.io/dormwise/. Saat pertama dibuka, isi nama panggilan
    (boleh dikosongkan), lalu pilih **Muat data dari file** kalau sudah punya cadangan atau katalog Excel,
    atau **Biarkan saja** untuk mulai dari kosong.
-2. **Atur anggaran**: buka **Pengaturan** → **Anggaran bulanan**, isi uang bulananmu.
+2. **Atur anggaran**: buka **Pengaturan** → **Anggaran bulanan**, isi uang bulananmu. Mau lebih rinci? Tekan
+   **Atur batas** di bagian *Anggaran per kategori* untuk membatasi tiap kategori (misalnya Makan, Transportasi).
 3. **Isi stok barang**: di halaman **Stok**, tekan **Tambah barang**, isi kode, nama, harga, stok sekarang,
    dan stok minimum. Biar tidak mulai dari nol, pakai **Pengaturan** → **Muat data contoh** → **Template stok**
    (pilih *Dasar anak kos*, *Suka masak sendiri*, atau *Praktis tanpa dapur*), lalu sesuaikan harga dan stoknya.
@@ -63,11 +65,11 @@ Setiap push ke `main` otomatis dibangun dan diterbitkan ke GitHub Pages lewat `.
 
 | Halaman | Isi | Menu di versi C |
 |---------|-----|-----------------|
-| Ringkasan | Angka utama, **arus kas** (pemasukan, pengeluaran, sisa uang), **tagihan rutin** (jatuh tempo + sisa bulan ini), gauge pemakaian anggaran, grafik per bulan, kalender harian, donat kategori, barang terfavorit, statistik, **impor file** (cadangan `.json` atau katalog `.xlsx`/`.tsv`) | 6, 7, 8 |
+| Ringkasan | Angka utama, **arus kas** (pemasukan, pengeluaran, sisa uang), **tagihan rutin** (jatuh tempo + sisa bulan ini), **anggaran per kategori** (terpakai vs batas, perkiraan akhir bulan), gauge pemakaian anggaran, grafik per bulan, kalender harian, donat kategori, barang terfavorit, statistik, **impor file** (cadangan `.json` atau katalog `.xlsx`/`.tsv`) | 6, 7, 8 |
 | Pengeluaran | Riwayat per bulan atau semua bulan, filter kategori, pencarian, ubah dan hapus transaksi. Tab **Pemasukan** untuk melihat, mengubah, dan menghapus pemasukan. Tab **Rutin** untuk mengelola tagihan rutin | 3, 5 |
 | Stok | Tambah, ubah, hapus, cari (biner per kode, linear per kata kunci), urutkan, catat pemakaian | 2, 4 |
 | Belanja | Daftar belanja dengan perkiraan biaya vs sisa anggaran, isi otomatis dari stok menipis, beli dari daftar | 10 |
-| Pengaturan | Anggaran bulanan, bulan aktif, nama, **bahasa (Indonesia/English)**, tema terang/gelap, 4 palet warna, **ekspor** (cadangan `.json`, pengeluaran `.csv`, pemasukan `.csv`, katalog `.tsv`), kelola data | 1, 9 |
+| Pengaturan | Anggaran bulanan, **batas per kategori**, bulan aktif, nama, **bahasa (Indonesia/English)**, tema terang/gelap, 4 palet warna, **ekspor** (cadangan `.json`, pengeluaran `.csv`, pemasukan `.csv`, katalog `.tsv`), kelola data | 1, 9 |
 
 ## Fitur dari versi C yang dipertahankan
 
@@ -92,7 +94,7 @@ Cara kerjanya (`src/lib/i18n.ts`):
 
 ## Penyimpanan data
 
-Pemasukan disimpan di `pemasukan` dan tagihan rutin di `rutin` dalam file cadangan. Cadangan lama yang belum punya bagian ini tetap bisa dimuat (dianggap kosong). Jadwal tagihan rutin dihitung di `src/lib/rutin.ts`: setiap jadwal yang dicatat atau dilewati memajukan `terakhir`, jadi tidak ditagih dua kali.
+Pemasukan disimpan di `pemasukan` dan tagihan rutin di `rutin` dalam file cadangan. Cadangan lama yang belum punya bagian ini tetap bisa dimuat (dianggap kosong). Batas per kategori disimpan di `pengaturan.anggaranKategori` dan statistiknya dihitung di `src/lib/anggaran-kategori.ts`. Jadwal tagihan rutin dihitung di `src/lib/rutin.ts`: setiap jadwal yang dicatat atau dilewati memajukan `terakhir`, jadi tidak ditagih dua kali.
 
 Data disimpan otomatis di `localStorage` browser dan tidak dikirim ke server mana pun. Gunakan **Pengaturan → Ekspor → Cadangan lengkap** untuk menyimpan file `.json`, dan **Ringkasan → Impor file** untuk memuatnya lagi.
 

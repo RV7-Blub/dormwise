@@ -35,6 +35,7 @@ import {
 import { t } from "@/lib/i18n";
 import { CALM, Count, Delta, EXPO, IN_OUT, InfoDot, Land, MonthNav, Segmented, Thumb, useSize } from "./primitives";
 import { RecurringCard } from "./rutin";
+import { CategoryBudgetCard } from "./kategori-anggaran";
 import type { AksiDormWise } from "@/hooks/use-dormwise";
 import type { ToastFn, View } from "./types";
 
@@ -596,9 +597,9 @@ function CashflowCard({ data, ym, onCatatMasuk, onRiwayatMasuk }: { data: DataDo
 }
 
 /* ── halaman ringkasan ──────────────────────────────────────────────────── */
-export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRiwayatMasuk, onImpor, aksi, toast, onTambahRutin, onAturRutin }: {
+export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRiwayatMasuk, onImpor, aksi, toast, onTambahRutin, onAturRutin, onAturKategori }: {
   data: DataDormWise; onBulan: (ym: string) => void; onGo: (v: View) => void; onCatat: () => void; onCatatMasuk: () => void; onRiwayatMasuk: () => void; onImpor: () => void;
-  aksi: AksiDormWise; toast: ToastFn; onTambahRutin: () => void; onAturRutin: () => void;
+  aksi: AksiDormWise; toast: ToastFn; onTambahRutin: () => void; onAturRutin: () => void; onAturKategori: () => void;
 }) {
   const p = data.pengaturan;
   const ym = p.bulanAktif;
@@ -690,6 +691,10 @@ export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRi
 
           <Land i={4} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[900px]:col-span-5" label={t("Per kategori")}>
             <CategoryDonut key={ym} list={list} />
+          </Land>
+
+          <Land i={4} className="dw-pane col-span-12 p-5 max-sm:p-4" label={t("Anggaran per kategori")}>
+            <CategoryBudgetCard data={data} ym={ym} onAtur={onAturKategori} />
           </Land>
 
           <Land i={5} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[900px]:col-span-6" label={t("Barang terfavorit")}>

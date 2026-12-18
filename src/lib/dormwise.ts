@@ -66,6 +66,8 @@ export interface Rutin {
 export interface Pengaturan {
   /** Anggaran per bulan, dalam rupiah. */
   anggaran: number;
+  /** Batas per kategori per bulan (rupiah). Kategori yang tidak ada di sini = tanpa batas. */
+  anggaranKategori: Record<string, number>;
   /** YYYY-MM */
   bulanAktif: string;
   nama: string;
@@ -404,7 +406,7 @@ export function unduh(namaFile: string, isi: string, tipe: string) {
 export const unduhRusak = (raw: string) => unduh(`dormwise-${t("data-rusak")}-${hariIni()}.json`, raw, "application/json");
 
 /* ── cadangan / penyimpanan ─────────────────────────────────────────────── */
-export const PENGATURAN_AWAL: Pengaturan = { anggaran: 900000, bulanAktif: bulanIni(), nama: "Anak Kos", tema: "light", palet: "pastel" };
+export const PENGATURAN_AWAL: Pengaturan = { anggaran: 900000, anggaranKategori: {}, bulanAktif: bulanIni(), nama: "Anak Kos", tema: "light", palet: "pastel" };
 
 /** Kanvas kosong: belum ada barang, transaksi, maupun anggaran. */
 export function dataKosong(p: Partial<Pengaturan> = {}): DataDormWise {
@@ -447,6 +449,10 @@ export function validasiCadangan(x: unknown): DataDormWise | null {
   const p = d.pengaturan as Record<string, unknown>;
   const pengaturan: Pengaturan = {
     anggaran: nonNeg(p.anggaran) ? p.anggaran : PENGATURAN_AWAL.anggaran,
+    anggaranKategori: Object.fromEntries(
+      Object.entries(p.anggaranKategori && typeof p.anggaranKategori === "object" ? (p.anggaranKategori as Record<string, unknown>) : {})
+        .filter((e): e is [string, number] => e[0].trim() !== "" && nonNeg(e[1]) && e[1] > 0),
+    ),
     bulanAktif: str(p.bulanAktif) && bulanValid(p.bulanAktif) ? p.bulanAktif : bulanIni(),
     nama: str(p.nama) && p.nama.trim() ? p.nama.slice(0, 24) : PENGATURAN_AWAL.nama,
     tema: p.tema === "dark" ? "dark" : "light",
@@ -585,6 +591,6 @@ export function buatDataContoh(hari = hariIni()): DataDormWise {
     belanja: [{ kode: "TLR01", jumlah: 1, catatan: "Untuk sarapan" }],
     pemasukan: masuk.sort((a, b) => a.tanggal.localeCompare(b.tanggal)),
     rutin,
-    pengaturan: { ...PENGATURAN_AWAL, bulanAktif: ymAkhir },
+    pengaturan: { ...PENGATURAN_AWAL, bulanAktif: ymAkhir, anggaranKategori: { Makan: 220000, Transportasi: 90000, Makanan: 180000, "Pulsa & Internet": 75000 } },
   };
 }

@@ -51,7 +51,9 @@ import { GateView } from "./dormwise/gate-view";
 import { ImportSheet } from "./dormwise/import-sheet";
 import { IncomeSheet } from "./dormwise/income";
 import { RecurringSheet, tagihanTertua } from "./dormwise/rutin";
-import { labelTanggal } from "@/lib/dormwise";
+import { CategoryBudgetSheet } from "./dormwise/kategori-anggaran";
+import { kategoriWaspada } from "@/lib/anggaran-kategori";
+import { labelKategori, labelTanggal } from "@/lib/dormwise";
 import type { CatatAwal, CatatMasuk, CatatRutin, JenisRiwayat, ToastTone, View } from "./dormwise/types";
 
 export interface DormWiseDashboardProps {
@@ -83,6 +85,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
   const [catatMasuk, setCatatMasuk] = useState<CatatMasuk | null>(null);
   const [jenisRiwayat, setJenisRiwayat] = useState<JenisRiwayat>("keluar");
   const [rutinSheet, setRutinSheet] = useState<CatatRutin | null>(null);
+  const [batasSheet, setBatasSheet] = useState(false);
   const [impor, setImpor] = useState(false);
   const tutupImpor = useCallback(() => setImpor(false), []);
   const [bell, setBell] = useState(false);
@@ -156,6 +159,13 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
           sub: st.level === "lewat" ? t("Tahan belanja yang tidak mendesak") : t("Sisa {uang}", { uang: rupiah(st.sisa) }), to: "ringkasan" as View, tone: (st.level === "lewat" ? "bad" : "warn") as "warn" | "bad",
         }]
         : []),
+    ...kategoriWaspada(data, ym).map((s) => ({
+      id: `kat-${s.kategori}`, icon: TriangleAlert, to: "ringkasan" as View, tone: (s.level === "lewat" ? "bad" : "warn") as "warn" | "bad",
+      text: s.level === "lewat"
+        ? t("Kategori {kategori} lewat batas {uang}", { kategori: labelKategori(s.kategori), uang: rupiah(-s.sisa) })
+        : t("Kategori {kategori} sudah {persen} dari batas", { kategori: labelKategori(s.kategori), persen: persen(s.rasio) }),
+      sub: t("{terpakai} dari {batas} · {bulan}", { terpakai: rupiah(s.terpakai), batas: rupiah(s.batas), bulan: labelBulan(ym) }),
+    })),
     ...tagihanTertua(data.rutin.filter((r) => r.aktif)).map((x) => ({
       id: `rutin-${x.rutin.id}`, icon: Repeat, to: "ringkasan" as View, tone: "warn" as const,
       text: t("{nama} jatuh tempo", { nama: x.rutin.nama }),
@@ -304,13 +314,13 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
               <motion.div key={view} exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}>
                 {view === "ringkasan" && <DashboardView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onGo={go} onCatat={() => setCatat({ mode: "lain" })} onCatatMasuk={() => setCatatMasuk({})}
                   onRiwayatMasuk={() => { setJenisRiwayat("masuk"); go("pengeluaran"); }} onImpor={() => setImpor(true)}
-                  aksi={aksi} toast={toast} onTambahRutin={() => setRutinSheet({})} onAturRutin={aturRutin} />}
+                  aksi={aksi} toast={toast} onTambahRutin={() => setRutinSheet({})} onAturRutin={aturRutin} onAturKategori={() => setBatasSheet(true)} />}
                 {view === "pengeluaran" && <ExpensesView data={data} jenis={jenisRiwayat} onJenis={setJenisRiwayat} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onCatat={() => setCatat({ mode: "lain" })} onUbah={(x) => setCatat({ mode: x.kode ? "beli" : "lain", ubah: x.id })} onHapus={aksi.hapusTransaksi}
                   onCatatMasuk={() => setCatatMasuk({})} onUbahMasuk={(m) => setCatatMasuk({ ubah: m.id })} onHapusMasuk={aksi.hapusPemasukan}
                   onTambahRutin={() => setRutinSheet({})} onUbahRutin={(r) => setRutinSheet({ ubah: r.id })} toast={toast} />}
                 {view === "stok" && <StockView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
                 {view === "belanja" && <ShoppingView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
-                {view === "pengaturan" && <SettingsView data={data} aksi={aksi} gagalSimpan={gagalSimpan} rusak={rusak} onTema={setTema} onPalet={setPalet} toast={toast} />}
+                {view === "pengaturan" && <SettingsView data={data} aksi={aksi} gagalSimpan={gagalSimpan} rusak={rusak} onAturKategori={() => setBatasSheet(true)} onTema={setTema} onPalet={setPalet} toast={toast} />}
               </motion.div>
             </AnimatePresence>
           </main>
@@ -318,6 +328,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
 
         <ImportSheet open={impor} data={data} aksi={aksi} onClose={tutupImpor} toast={toast} />
         <ExpenseSheet awal={catat} data={data} onClose={() => setCatat(null)} onBeli={aksi.catatPembelian} onLain={aksi.catatLain} onUbah={aksi.ubahTransaksi} toast={toast} />
+        <CategoryBudgetSheet open={batasSheet} data={data} onClose={() => setBatasSheet(false)} onSimpan={(b) => aksi.aturPengaturan({ anggaranKategori: b })} toast={toast} />
         <RecurringSheet awal={rutinSheet} data={data} onClose={() => setRutinSheet(null)} onSimpan={aksi.simpanRutin} onHapus={aksi.hapusRutin} toast={toast} />
         <IncomeSheet awal={catatMasuk} data={data} onClose={() => setCatatMasuk(null)} onCatat={aksi.catatPemasukan} onUbah={aksi.ubahPemasukan} toast={toast} />
 

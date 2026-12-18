@@ -109,6 +109,11 @@ export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, onUbah, toas
   const pSesudah = anggaran > 0 ? Math.min(1, (sebelum + total) / anggaran) : 0;
   const stokBaru = asli && b && jumlah.ok ? Math.max(0, b.stok + jumlah.nilai - asli.jumlah) : null;
   const dibelanja = b && !edit ? data.belanja.find((i) => i.kode === b.kode) : undefined;
+  /* batas kategori: kategori barang katalog, atau kategori pilihan untuk pengeluaran lain */
+  const katT = mode === "beli" ? (asli?.kategori ?? b?.kategori ?? "") : kategori;
+  const batasK = katT ? data.pengaturan.anggaranKategori[katT] ?? 0 : 0;
+  const sebelumK = batasK ? totalDari(trxBulan(data.transaksi, ymT).filter((x) => x.kategori === katT && x.id !== awal?.ubah)) : 0;
+  const stK = statusAnggaran(sebelumK + total, batasK);
 
   const simpan = () => {
     setCoba(true);
@@ -128,6 +133,7 @@ export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, onUbah, toas
     } else return;
     if (stSesudah.level === "lewat") toast(t("Anggaran {bulan} terlampaui {uang}!", { bulan: labelBulan(ymT), uang: rupiah(-stSesudah.sisa) }), "warn");
     else if (stSesudah.level === "waspada") toast(t("Pengeluaran sudah {persen} dari anggaran.", { persen: persen(stSesudah.rasio) }), "warn");
+    if (batasK > 0 && stK.level === "lewat") toast(t("Kategori {kategori} lewat batas {uang}!", { kategori: labelKategori(katT), uang: rupiah(-stK.sisa) }), "warn");
     onClose();
   };
 
@@ -224,6 +230,14 @@ export function ExpenseSheet({ awal, data, onClose, onBeli, onLain, onUbah, toas
             dari: anggaran > 0 ? t(" dari {uang}", { uang: rupiah(anggaran) }) : t(" (anggaran belum diatur)"),
           })}
         </p>
+        {total > 0 && batasK > 0 && (
+          <p className="dw-banner" data-s={stK.level === "aman" ? "info" : stK.level}>
+            {stK.level !== "aman" && <TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />}
+            {stK.level === "lewat"
+              ? t("Kategori {kategori} jadi lewat batas {uang}.", { kategori: labelKategori(katT), uang: rupiah(-stK.sisa) })
+              : t("Kategori {kategori}: {persen} dari batas {batas} setelah transaksi ini.", { kategori: labelKategori(katT), persen: persen(stK.rasio), batas: rupiah(batasK) })}
+          </p>
+        )}
         {total > 0 && stSesudah.level !== "aman" && (
           <p className="dw-banner" data-s={stSesudah.level}>
             <TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />

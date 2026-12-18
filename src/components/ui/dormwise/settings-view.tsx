@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Database, DoorOpen, FileJson, FileSpreadsheet, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
+import { Database, DoorOpen, FileJson, FileSpreadsheet, RotateCcw, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import {
   angka,
   bulanValid,
@@ -26,7 +26,8 @@ import { SampleSheet } from "./sample-sheet";
 import type { ToastFn } from "./types";
 
 /** Menu 1 (anggaran & bulan aktif), tampilan, dan menu 9 (simpan / ekspor data). Impor ada di Ringkasan. */
-export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, toast }: {
+export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, onAturKategori, toast }: {
+  onAturKategori: () => void;
   data: DataDormWise;
   aksi: AksiDormWise;
   gagalSimpan: boolean;
@@ -100,6 +101,17 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
           <Field label={t("Nama panggilan")} err={coba ? err.nama : null} hint={t("Muncul di pojok kanan atas.")} wide>
             <input className={INPUT} value={draft.nama} maxLength={24} aria-invalid={coba && !!err.nama} onKeyDown={enterSimpan} onChange={(e) => setDraft((d) => ({ ...d, nama: e.target.value }))} />
           </Field>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--dw-line)] pt-4">
+          <span className="grid min-w-0 flex-1">
+            <span className="text-[13.5px] font-semibold">{t("Anggaran per kategori")}</span>
+            <span className="dw-faint text-[12.5px]">
+              {Object.keys(p.anggaranKategori).length
+                ? t("{n} kategori punya batas, total {uang}", { n: Object.keys(p.anggaranKategori).length, uang: rupiah(Object.values(p.anggaranKategori).reduce((a, b) => a + b, 0)) })
+                : t("Belum ada batas kategori")}
+            </span>
+          </span>
+          <button type="button" className="dw-btn dw-btn-sm" onClick={onAturKategori}><SlidersHorizontal size={15} aria-hidden="true" />{t("Atur batas")}</button>
         </div>
       </Card>
 
