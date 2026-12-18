@@ -28,7 +28,8 @@ mengatasi masalah-masalah ini:
    atau **Biarkan saja** untuk mulai dari kosong.
 2. **Atur anggaran**: buka **Pengaturan** → **Anggaran bulanan**, isi uang bulananmu.
 3. **Isi stok barang**: di halaman **Stok**, tekan **Tambah barang**, isi kode, nama, harga, stok sekarang,
-   dan stok minimum.
+   dan stok minimum. Biar tidak mulai dari nol, pakai **Pengaturan** → **Muat data contoh** → **Template stok**
+   (pilih *Dasar anak kos*, *Suka masak sendiri*, atau *Praktis tanpa dapur*), lalu sesuaikan harga dan stoknya.
 4. **Catat setiap pengeluaran**: tekan **Catat pengeluaran**, pilih barang dari katalog atau
    **Pengeluaran lain** (makan, ojek, dan lain-lain), isi nominalnya, lalu **Simpan**.
    Salah ketik? Buka transaksinya di **Pengeluaran**, lalu tekan **Ubah**.
@@ -41,7 +42,7 @@ mengatasi masalah-masalah ini:
 8. **Jangan lupa cadangkan**: **Pengaturan** → **Ekspor** → **Cadangan lengkap**, terutama sebelum ganti HP
    atau menghapus data browser.
 
-Mau mencoba dulu tanpa mengisi apa-apa? Buka **Pengaturan** → **Muat data contoh** untuk melihat
+Mau mencoba dulu tanpa mengisi apa-apa? Buka **Pengaturan** → **Muat data contoh** → **Data demo** untuk melihat
 aplikasinya terisi data 12 bulan.
 
 ## Menjalankan
@@ -93,7 +94,7 @@ Pemasukan disimpan di `pemasukan` dalam file cadangan. Cadangan lama yang belum 
 
 Data disimpan otomatis di `localStorage` browser dan tidak dikirim ke server mana pun. Gunakan **Pengaturan → Ekspor → Cadangan lengkap** untuk menyimpan file `.json`, dan **Ringkasan → Impor file** untuk memuatnya lagi.
 
-Saat pertama dibuka, muncul pop-up untuk memuat data dari file atau mulai dari kosong. Data contoh 12 bulan bisa dimuat lewat **Pengaturan → Muat data contoh**, dan dihapus lewat **Pengaturan → Hapus semua data**.
+Saat pertama dibuka, muncul pop-up untuk memuat data dari file atau mulai dari kosong. Lewat **Pengaturan → Muat data contoh** ada dua pilihan: **Data demo** (katalog + 12 bulan transaksi & pemasukan, mengganti semua data) atau **Template stok** (3 katalog awal di `src/lib/template-stok.ts`, digabung atau mengganti katalog saja; transaksi, pemasukan, dan anggaran tidak diubah). Semua data bisa dihapus lewat **Pengaturan → Hapus semua data**.
 
 - **Ganti bulan**: saat bulan kalender berganti, bulan aktif otomatis pindah ke bulan ini. Form catat pengeluaran selalu mulai dari tanggal hari ini.
 - **Beberapa tab**: perubahan di satu tab langsung diikuti tab lain, jadi catatan tidak saling menimpa.

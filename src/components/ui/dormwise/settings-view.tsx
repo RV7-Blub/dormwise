@@ -22,6 +22,7 @@ import {
 import { BAHASA_OPSI, aturBahasa, t, useBahasa, type Bahasa } from "@/lib/i18n";
 import type { AksiDormWise } from "@/hooks/use-dormwise";
 import { CALM, Card, ConfirmButton, Field, INPUT, PalettePicker, Row, Segmented } from "./primitives";
+import { SampleSheet } from "./sample-sheet";
 import type { ToastFn } from "./types";
 
 /** Menu 1 (anggaran & bulan aktif), tampilan, dan menu 9 (simpan / ekspor data). Impor ada di Ringkasan. */
@@ -39,6 +40,7 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
   const awal = () => ({ anggaran: String(p.anggaran), bulan: p.bulanAktif, nama: p.nama });
   const [draft, setDraft] = useState(awal);
   const [coba, setCoba] = useState(false);
+  const [contoh, setContoh] = useState(false);
   useEffect(() => { setDraft(awal()); setCoba(false); /* nilai luar berubah */ }, [p.anggaran, p.bulanAktif, p.nama]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = draft.anggaran !== String(p.anggaran) || draft.bulan !== p.bulanAktif || draft.nama !== p.nama;
   const ang = uraikanAngka(draft.anggaran);
@@ -160,9 +162,9 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
         <section aria-labelledby="dw-set-kelola" className="grid gap-2.5 border-t border-[var(--dw-line)] pt-4">
           <h3 id="dw-set-kelola" className="text-[14px] font-semibold">{t("Kelola data")}</h3>
           <div className="flex flex-wrap gap-2">
-            <ConfirmButton className="dw-btn" confirmLabel={t("Ganti semua data? Klik lagi")} onConfirm={() => { aksi.muatContoh(); toast(t("Data contoh dimuat")); }}>
+            <button type="button" className="dw-btn" onClick={() => setContoh(true)}>
               <RotateCcw size={16} aria-hidden="true" />{t("Muat data contoh")}
-            </ConfirmButton>
+            </button>
             <ConfirmButton className="dw-btn" confirmLabel={t("Hapus permanen? Klik lagi")} onConfirm={() => { aksi.hapusSemua(); toast(t("Semua barang, transaksi, pemasukan, dan daftar belanja dihapus")); }}>
               <Trash2 size={16} aria-hidden="true" />{t("Hapus semua data")}
             </ConfirmButton>
@@ -170,9 +172,10 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
               <DoorOpen size={16} aria-hidden="true" />{t("Kembali ke layar awal")}
             </ConfirmButton>
           </div>
-          <p className="dw-faint text-[12.5px]">{t("Memuat data contoh akan mengganti data yang sekarang. Ekspor cadangan dulu kalau ragu.")}</p>
+          <p className="dw-faint text-[12.5px]">{t("Pilih data demo untuk mencoba semua fitur, atau template stok supaya katalog barang tidak mulai dari nol.")}</p>
         </section>
       </Card>
+      <SampleSheet open={contoh} data={data} aksi={aksi} onClose={() => setContoh(false)} toast={toast} />
 
       <AnimatePresence>
         {dirty && (
