@@ -11,6 +11,7 @@ import {
   type DataDormWise,
   type Pemasukan,
   type Pengaturan,
+  type Rutin,
   type Transaksi,
 } from "@/lib/dormwise";
 import { t } from "@/lib/i18n";
@@ -32,7 +33,8 @@ function uraikan(raw: string): { data: DataDormWise | null; utuh: boolean } {
     const asli = JSON.parse(raw);
     const data = validasiCadangan(asli);
     const utuh = !!data && (["barang", "transaksi", "belanja"] as const).every((k) => data[k].length === asli[k].length)
-      && data.pemasukan.length === (Array.isArray(asli.pemasukan) ? asli.pemasukan.length : 0);
+      && data.pemasukan.length === (Array.isArray(asli.pemasukan) ? asli.pemasukan.length : 0)
+      && data.rutin.length === (Array.isArray(asli.rutin) ? asli.rutin.length : 0);
     return { data, utuh };
   } catch {
     return { data: null, utuh: false };
@@ -57,6 +59,8 @@ export interface InputPembelian { kode: string; jumlah: number; hargaSatuan: num
 export interface InputLain { nama: string; kategori: string; total: number; tanggal: string; keterangan: string }
 
 export type InputPemasukan = Omit<Pemasukan, "id">;
+/** Tanpa id = rutin baru. */
+export type InputRutin = Omit<Rutin, "id" | "terakhir"> & { id?: string };
 
 export type InputUbah = Pick<Transaksi, "nama" | "kategori" | "jumlah" | "hargaSatuan" | "total" | "tanggal" | "keterangan">;
 
@@ -223,6 +227,28 @@ export function useDormWise() {
   })), []);
   const hapusPemasukan = useCallback((id: string) => setData((d) => ({ ...d, pemasukan: d.pemasukan.filter((m) => m.id !== id) })), []);
 
+  /* Pengeluaran rutin (fitur web) */
+  const simpanRutin = useCallback((x: InputRutin) => setData((d) => {
+    const bersih = { ...x, nama: x.nama.trim() };
+    if (!x.id) return { ...d, rutin: [...d.rutin, { ...bersih, id: idBaru(), terakhir: "" }] };
+    return { ...d, rutin: d.rutin.map((r) => (r.id === x.id ? { ...r, ...bersih, id: r.id } : r)) };
+  }), []);
+  const hapusRutin = useCallback((id: string) => setData((d) => ({ ...d, rutin: d.rutin.filter((r) => r.id !== id) })), []);
+  /** Tandai jadwal rutin selesai. catat = true: sekalian dicatat sebagai pengeluaran pada tanggal jadwalnya. */
+  const selesaikanRutin = useCallback((item: { id: string; tanggal: string }[], catat: boolean) => setData((d) => {
+    const baru: Transaksi[] = [];
+    const rutin = d.rutin.map((r) => {
+      const milik = item.filter((i) => i.id === r.id).map((i) => i.tanggal).sort();
+      if (!milik.length) return r;
+      if (catat) for (const tanggal of milik) {
+        baru.push({ id: idBaru(), tanggal, kode: "", nama: r.nama, kategori: r.kategori, jumlah: 1, hargaSatuan: r.nominal, total: r.nominal, keterangan: t("Rutin") });
+      }
+      const akhir = milik[milik.length - 1];
+      return { ...r, terakhir: akhir > r.terakhir ? akhir : r.terakhir };
+    });
+    return { ...d, rutin, transaksi: baru.length ? [...d.transaksi, ...baru] : d.transaksi };
+  }), []);
+
   /* Menu 10: daftar belanja */
   const tambahBelanja = useCallback((kode: string, jumlah: number, catatan = "") => setData((d) => {
     const ada = d.belanja.find((i) => i.kode === kode);
@@ -272,13 +298,13 @@ export function useDormWise() {
     const c = buatDataContoh();
     return { ...c, pengaturan: { ...c.pengaturan, tema: d.pengaturan.tema, palet: d.pengaturan.palet, nama: d.pengaturan.nama } };
   }), []);
-  const hapusSemua = useCallback(() => setData((d) => ({ versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], pengaturan: d.pengaturan })), []);
+  const hapusSemua = useCallback(() => setData((d) => ({ versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], rutin: [], pengaturan: d.pengaturan })), []);
 
   const aksi = useMemo(() => ({
     aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, ubahTransaksi, hapusTransaksi,
-    catatPemasukan, ubahPemasukan, hapusPemasukan, tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak,
+    catatPemasukan, ubahPemasukan, hapusPemasukan, simpanRutin, hapusRutin, selesaikanRutin, tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak,
   }), [aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, ubahTransaksi, hapusTransaksi,
-    catatPemasukan, ubahPemasukan, hapusPemasukan, tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak]);
+    catatPemasukan, ubahPemasukan, hapusPemasukan, simpanRutin, hapusRutin, selesaikanRutin, tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak]);
 
   return { data, gagalSimpan, rusak, siap, aksi: { ...aksi, tambahOtomatis } };
 }

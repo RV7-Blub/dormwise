@@ -3,6 +3,14 @@ export type View = "ringkasan" | "pengeluaran" | "stok" | "belanja" | "pengatura
 export type ToastTone = "ok" | "warn";
 export type ToastFn = (text: string, tone?: ToastTone) => void;
 
+/** Membuka lembar tagihan rutin; ubah = id rutin yang diubah. */
+export interface CatatRutin {
+  ubah?: string;
+}
+
+/** Tab di halaman Pengeluaran. */
+export type JenisRiwayat = "keluar" | "masuk" | "rutin";
+
 /** Membuka lembar "Catat pemasukan"; ubah = id pemasukan yang diubah. */
 export interface CatatMasuk {
   ubah?: string;

@@ -34,7 +34,9 @@ import {
 } from "@/lib/dormwise";
 import { t } from "@/lib/i18n";
 import { CALM, Count, Delta, EXPO, IN_OUT, InfoDot, Land, MonthNav, Segmented, Thumb, useSize } from "./primitives";
-import type { View } from "./types";
+import { RecurringCard } from "./rutin";
+import type { AksiDormWise } from "@/hooks/use-dormwise";
+import type { ToastFn, View } from "./types";
 
 const fillY = (v: number, max: number) => (1 - Math.min(1, max > 0 ? v / max : 0)) * 100;
 
@@ -594,7 +596,10 @@ function CashflowCard({ data, ym, onCatatMasuk, onRiwayatMasuk }: { data: DataDo
 }
 
 /* ── halaman ringkasan ──────────────────────────────────────────────────── */
-export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRiwayatMasuk, onImpor }: { data: DataDormWise; onBulan: (ym: string) => void; onGo: (v: View) => void; onCatat: () => void; onCatatMasuk: () => void; onRiwayatMasuk: () => void; onImpor: () => void }) {
+export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRiwayatMasuk, onImpor, aksi, toast, onTambahRutin, onAturRutin }: {
+  data: DataDormWise; onBulan: (ym: string) => void; onGo: (v: View) => void; onCatat: () => void; onCatatMasuk: () => void; onRiwayatMasuk: () => void; onImpor: () => void;
+  aksi: AksiDormWise; toast: ToastFn; onTambahRutin: () => void; onAturRutin: () => void;
+}) {
   const p = data.pengaturan;
   const ym = p.bulanAktif;
   const prevYm = geserBulan(ym, -1);
@@ -651,8 +656,12 @@ export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRi
             </KpiTile>
           </section>
 
-          <Land i={1} className="dw-pane col-span-12 p-5 max-sm:p-4" label={t("Arus kas")}>
+          <Land i={1} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[1100px]:col-span-7" label={t("Arus kas")}>
             <CashflowCard data={data} ym={ym} onCatatMasuk={onCatatMasuk} onRiwayatMasuk={onRiwayatMasuk} />
+          </Land>
+
+          <Land i={1} className="dw-pane col-span-12 p-5 max-sm:p-4 @min-[1100px]:col-span-5" label={t("Tagihan rutin")}>
+            <RecurringCard data={data} aksi={aksi} toast={toast} onTambah={onTambahRutin} onAtur={onAturRutin} />
           </Land>
 
           <Land i={1} className="dw-ocean col-span-12 flex flex-col p-5 max-sm:p-4 @min-[700px]:grid @min-[700px]:grid-cols-2 @min-[700px]:items-center @min-[700px]:gap-x-6 @min-[1100px]:col-span-4 @min-[1100px]:flex" label={t("Pemakaian anggaran")}>

@@ -15,6 +15,7 @@ mengatasi masalah-masalah ini:
 |---|---|
 | Uang habis di tengah bulan tanpa terasa | Anggaran bulanan dengan peringatan kuning di 90% dan merah saat terlampaui, plus pratinjau sisa anggaran sebelum transaksi disimpan |
 | Tidak tahu sebenarnya uang masih sisa berapa | Catat pemasukan (kiriman orang tua, beasiswa, kerja paruh waktu), lalu kartu **Arus kas** menghitung pemasukan − pengeluaran bulan ini |
+| Lupa bayar kos, wifi, atau iuran | **Tagihan rutin** bulanan/mingguan: diingatkan saat jatuh tempo (di Ringkasan dan lonceng), tinggal tekan *Sudah bayar* (otomatis tercatat sebagai pengeluaran) atau *Lewati*, plus sisa tagihan sampai akhir bulan |
 | Tidak tahu uang paling banyak habis untuk apa | Grafik per bulan, kalender harian, dan donat per kategori di halaman Ringkasan |
 | Kehabisan mi, sabun, atau galon di saat tidak terduga | Stok barang dengan batas minimum, status Menipis/Habis, dan saran jumlah beli |
 | Belanja berlebihan atau lupa barang yang perlu dibeli | Daftar belanja yang terisi otomatis dari stok menipis, lengkap dengan perkiraan biaya dibanding sisa anggaran |
@@ -34,6 +35,7 @@ mengatasi masalah-masalah ini:
    **Pengeluaran lain** (makan, ojek, dan lain-lain), isi nominalnya, lalu **Simpan**.
    Salah ketik? Buka transaksinya di **Pengeluaran**, lalu tekan **Ubah**.
    Dapat kiriman atau gaji? Tekan **Catat pemasukan** di kartu **Arus kas** (Ringkasan).
+   Punya tagihan tetap (kos, wifi, iuran)? Tambahkan di kartu **Tagihan rutin**; saat jatuh tempo tinggal tekan **Sudah bayar**.
 5. **Saat memakai barang**: di **Stok**, tekan **Pakai 1** supaya stoknya berkurang. Barang yang menipis
    akan diberi tanda.
 6. **Sebelum belanja**: buka **Belanja** → **Isi dari stok menipis**, cek perkiraan biayanya, lalu beli dari
@@ -61,8 +63,8 @@ Setiap push ke `main` otomatis dibangun dan diterbitkan ke GitHub Pages lewat `.
 
 | Halaman | Isi | Menu di versi C |
 |---------|-----|-----------------|
-| Ringkasan | Angka utama, **arus kas** (pemasukan, pengeluaran, sisa uang), gauge pemakaian anggaran, grafik per bulan, kalender harian, donat kategori, barang terfavorit, statistik, **impor file** (cadangan `.json` atau katalog `.xlsx`/`.tsv`) | 6, 7, 8 |
-| Pengeluaran | Riwayat per bulan atau semua bulan, filter kategori, pencarian, ubah dan hapus transaksi. Tab **Pemasukan** untuk melihat, mengubah, dan menghapus pemasukan | 3, 5 |
+| Ringkasan | Angka utama, **arus kas** (pemasukan, pengeluaran, sisa uang), **tagihan rutin** (jatuh tempo + sisa bulan ini), gauge pemakaian anggaran, grafik per bulan, kalender harian, donat kategori, barang terfavorit, statistik, **impor file** (cadangan `.json` atau katalog `.xlsx`/`.tsv`) | 6, 7, 8 |
+| Pengeluaran | Riwayat per bulan atau semua bulan, filter kategori, pencarian, ubah dan hapus transaksi. Tab **Pemasukan** untuk melihat, mengubah, dan menghapus pemasukan. Tab **Rutin** untuk mengelola tagihan rutin | 3, 5 |
 | Stok | Tambah, ubah, hapus, cari (biner per kode, linear per kata kunci), urutkan, catat pemakaian | 2, 4 |
 | Belanja | Daftar belanja dengan perkiraan biaya vs sisa anggaran, isi otomatis dari stok menipis, beli dari daftar | 10 |
 | Pengaturan | Anggaran bulanan, bulan aktif, nama, **bahasa (Indonesia/English)**, tema terang/gelap, 4 palet warna, **ekspor** (cadangan `.json`, pengeluaran `.csv`, pemasukan `.csv`, katalog `.tsv`), kelola data | 1, 9 |
@@ -90,7 +92,7 @@ Cara kerjanya (`src/lib/i18n.ts`):
 
 ## Penyimpanan data
 
-Pemasukan disimpan di `pemasukan` dalam file cadangan. Cadangan lama yang belum punya bagian ini tetap bisa dimuat (pemasukannya dianggap kosong).
+Pemasukan disimpan di `pemasukan` dan tagihan rutin di `rutin` dalam file cadangan. Cadangan lama yang belum punya bagian ini tetap bisa dimuat (dianggap kosong). Jadwal tagihan rutin dihitung di `src/lib/rutin.ts`: setiap jadwal yang dicatat atau dilewati memajukan `terakhir`, jadi tidak ditagih dua kali.
 
 Data disimpan otomatis di `localStorage` browser dan tidak dikirim ke server mana pun. Gunakan **Pengaturan → Ekspor → Cadangan lengkap** untuk menyimpan file `.json`, dan **Ringkasan → Impor file** untuk memuatnya lagi.
 

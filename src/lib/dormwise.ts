@@ -47,6 +47,22 @@ export interface Pemasukan {
   keterangan: string;
 }
 
+/** Pengeluaran rutin: tagihan yang berulang tiap bulan atau tiap minggu (kos, wifi, iuran ...). */
+export interface Rutin {
+  id: string;
+  nama: string;
+  kategori: string;
+  nominal: number;
+  frekuensi: "bulanan" | "mingguan";
+  /** bulanan: tanggal 1–31 (bulan pendek memakai hari terakhirnya). mingguan: 0 = Senin … 6 = Minggu. */
+  hari: number;
+  /** YYYY-MM-DD: jadwal dihitung mulai tanggal ini. */
+  mulai: string;
+  /** YYYY-MM-DD jadwal terakhir yang sudah dicatat atau dilewati; "" = belum pernah. */
+  terakhir: string;
+  aktif: boolean;
+}
+
 export interface Pengaturan {
   /** Anggaran per bulan, dalam rupiah. */
   anggaran: number;
@@ -64,6 +80,8 @@ export interface DataDormWise {
   belanja: ItemBelanja[];
   /** Cadangan lama (sebelum fitur pemasukan) tidak punya ini; dianggap kosong. */
   pemasukan: Pemasukan[];
+  /** Cadangan lama (sebelum fitur rutin) tidak punya ini; dianggap kosong. */
+  rutin: Rutin[];
   pengaturan: Pengaturan;
 }
 
@@ -390,7 +408,7 @@ export const PENGATURAN_AWAL: Pengaturan = { anggaran: 900000, bulanAktif: bulan
 
 /** Kanvas kosong: belum ada barang, transaksi, maupun anggaran. */
 export function dataKosong(p: Partial<Pengaturan> = {}): DataDormWise {
-  return { versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], pengaturan: { ...PENGATURAN_AWAL, anggaran: 0, bulanAktif: bulanIni(), nama: t(PENGATURAN_AWAL.nama), ...p } };
+  return { versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], rutin: [], pengaturan: { ...PENGATURAN_AWAL, anggaran: 0, bulanAktif: bulanIni(), nama: t(PENGATURAN_AWAL.nama), ...p } };
 }
 
 export function validasiCadangan(x: unknown): DataDormWise | null {
@@ -416,6 +434,16 @@ export function validasiCadangan(x: unknown): DataDormWise | null {
   const pemasukan: Pemasukan[] = (Array.isArray(d.pemasukan) ? (d.pemasukan as Record<string, unknown>[]) : [])
     .filter((m) => m && str(m.id) && str(m.tanggal) && tanggalValid(m.tanggal) && str(m.sumber) && m.sumber.trim() !== "" && nonNeg(m.jumlah))
     .map((m) => ({ id: m.id as string, tanggal: m.tanggal as string, sumber: m.sumber as string, jumlah: m.jumlah as number, keterangan: str(m.keterangan) ? m.keterangan : "" }));
+  const rutin: Rutin[] = (Array.isArray(d.rutin) ? (d.rutin as Record<string, unknown>[]) : [])
+    .filter((r) => r && str(r.id) && str(r.nama) && r.nama.trim() !== "" && str(r.kategori) && nonNeg(r.nominal) && (r.nominal as number) > 0
+      && (r.frekuensi === "bulanan" || r.frekuensi === "mingguan") && Number.isInteger(r.hari)
+      && (r.frekuensi === "bulanan" ? (r.hari as number) >= 1 && (r.hari as number) <= 31 : (r.hari as number) >= 0 && (r.hari as number) <= 6)
+      && str(r.mulai) && tanggalValid(r.mulai))
+    .map((r) => ({
+      id: r.id as string, nama: r.nama as string, kategori: r.kategori as string, nominal: r.nominal as number,
+      frekuensi: r.frekuensi as Rutin["frekuensi"], hari: r.hari as number, mulai: r.mulai as string,
+      terakhir: str(r.terakhir) && tanggalValid(r.terakhir) ? r.terakhir : "", aktif: r.aktif !== false,
+    }));
   const p = d.pengaturan as Record<string, unknown>;
   const pengaturan: Pengaturan = {
     anggaran: nonNeg(p.anggaran) ? p.anggaran : PENGATURAN_AWAL.anggaran,
@@ -424,7 +452,7 @@ export function validasiCadangan(x: unknown): DataDormWise | null {
     tema: p.tema === "dark" ? "dark" : "light",
     palet: p.palet === "mono" || p.palet === "ocean" || p.palet === "sage" ? p.palet : "pastel",
   };
-  return { versi: 1, barang: barangUnik, transaksi, belanja, pemasukan, pengaturan };
+  return { versi: 1, barang: barangUnik, transaksi, belanja, pemasukan, rutin, pengaturan };
 }
 
 /* ── data contoh ────────────────────────────────────────────────────────── */
@@ -534,15 +562,29 @@ export function buatDataContoh(hari = hariIni()): DataDormWise {
       const d = 1 + Math.floor(r() * 28);
       if (ada(d)) tambah(tgl(d), "", "Ojek online", "Transportasi", 1, 8000 + Math.floor(r() * 12) * 1000, "Ke kampus");
     }
+    if (k > 0 && ada(15)) tambah(tgl(15), "", "Iuran kebersihan kos", "Lainnya", 1, 20000, "Rutin");
     if (k % 3 === 1 && ada(16)) tambah(tgl(16), "", "Fotokopi & print tugas", "Kuliah", 1, 15000 + Math.floor(r() * 5) * 5000);
   }
   trx.sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  /* jadwal bulanan terakhir yang sudah lewat: bulan ini kalau tanggalnya sudah lewat, kalau belum bulan lalu */
+  const terakhirBulanan = (tgl: number, sampaiBulanLalu = false) => {
+    const ym = !sampaiBulanLalu && Number(hari.slice(8, 10)) >= tgl ? ymAkhir : geserBulan(ymAkhir, -1);
+    return `${ym}-${pad(Math.min(tgl, jumlahHari(ym)))}`;
+  };
+  const mulai = `${geserBulan(ymAkhir, -11)}-01`;
+  const rutin: Rutin[] = [
+    { id: "r1", nama: "Token listrik", kategori: "Listrik & Air", nominal: 100000, frekuensi: "bulanan", hari: 1, mulai, terakhir: terakhirBulanan(1), aktif: true },
+    { id: "r2", nama: "Paket data", kategori: "Pulsa & Internet", nominal: 50000, frekuensi: "bulanan", hari: 7, mulai, terakhir: terakhirBulanan(7), aktif: true },
+    /* sengaja belum dicatat bulan ini, supaya contoh tagihan jatuh tempo kelihatan */
+    { id: "r3", nama: "Iuran kebersihan kos", kategori: "Lainnya", nominal: 20000, frekuensi: "bulanan", hari: 15, mulai, terakhir: terakhirBulanan(15, true), aktif: true },
+  ];
   return {
     versi: 1,
     barang: katalog,
     transaksi: trx,
     belanja: [{ kode: "TLR01", jumlah: 1, catatan: "Untuk sarapan" }],
     pemasukan: masuk.sort((a, b) => a.tanggal.localeCompare(b.tanggal)),
+    rutin,
     pengaturan: { ...PENGATURAN_AWAL, bulanAktif: ymAkhir },
   };
 }

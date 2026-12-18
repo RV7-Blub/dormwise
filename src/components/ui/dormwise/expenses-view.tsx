@@ -13,6 +13,7 @@ import {
   trxBulan,
   type DataDormWise,
   type Pemasukan,
+  type Rutin,
   type Transaksi,
 } from "@/lib/dormwise";
 import { t } from "@/lib/i18n";
@@ -21,14 +22,17 @@ import { t } from "@/lib/i18n";
 const tr = t;
 import { ConfirmButton, EmptyState, Land, MonthNav, Segmented, Sheet, StatStrip, Thumb } from "./primitives";
 import { IncomeList, IncomeStats } from "./income";
-import type { ToastFn } from "./types";
+import { RecurringList, RecurringStats, tagihanTertua } from "./rutin";
+import type { JenisRiwayat, ToastFn } from "./types";
 
 /** Menu 5 "Riwayat pengeluaran": per bulan atau semua bulan, bisa diubah dan dihapus. "Semua" di filter kategori adalah penanda internal. */
-export function ExpensesView({ data, jenis, onJenis, onBulan, onCatat, onUbah, onHapus, onCatatMasuk, onUbahMasuk, onHapusMasuk, toast }: {
+export function ExpensesView({ data, jenis, onJenis, onBulan, onCatat, onUbah, onHapus, onCatatMasuk, onUbahMasuk, onHapusMasuk, onTambahRutin, onUbahRutin, toast }: {
   data: DataDormWise;
   /** Tab pengeluaran / pemasukan; disimpan di induk supaya kartu Arus kas bisa langsung membuka tab pemasukan. */
-  jenis: "keluar" | "masuk";
-  onJenis: (j: "keluar" | "masuk") => void;
+  jenis: JenisRiwayat;
+  onJenis: (j: JenisRiwayat) => void;
+  onTambahRutin: () => void;
+  onUbahRutin: (r: Rutin) => void;
   onBulan: (ym: string) => void;
   onCatat: () => void;
   onUbah: (x: Transaksi) => void;
@@ -61,6 +65,7 @@ export function ExpensesView({ data, jenis, onJenis, onBulan, onCatat, onUbah, o
   return (
     <div className="flex flex-col gap-4">
       {jenis === "masuk" && <IncomeStats data={data} rentang={rentang} />}
+      {jenis === "rutin" && <RecurringStats data={data} />}
       {jenis === "keluar" && <StatStrip items={[
         { label: rentang === "bulan" ? t("Total {bulan}", { bulan: labelBulan(ym) }) : t("Total semua bulan"), value: total, format: rupiah, meta: aktifKat === "Semua" ? t("semua kategori") : labelKategori(aktifKat) },
         { label: t("Jumlah transaksi"), value: shown.length, format: angka, meta: rentang === "bulan" ? t("{n} hari berjalan", { n: hari }) : t("sejak awal pencatatan") },
@@ -70,11 +75,12 @@ export function ExpensesView({ data, jenis, onJenis, onBulan, onCatat, onUbah, o
 
       <motion.div className="grid gap-3" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}>
         <div className="flex flex-wrap items-center gap-2.5">
-          <Segmented<"keluar" | "masuk"> label={t("Jenis")} items={[{ id: "keluar", label: t("Pengeluaran") }, { id: "masuk", label: t("Pemasukan") }]} value={jenis} onChange={onJenis} />
-          <Segmented<"bulan" | "semua"> label={t("Rentang")} items={[{ id: "bulan", label: t("Bulan aktif") }, { id: "semua", label: t("Semua bulan") }]} value={rentang} onChange={(r) => { setRentang(r); setBatas(60); }} />
-          {rentang === "bulan" && <MonthNav value={ym} onChange={onBulan} />}
+          <Segmented<JenisRiwayat> label={t("Jenis")} items={[{ id: "keluar", label: t("Pengeluaran") }, { id: "masuk", label: t("Pemasukan") }, { id: "rutin", label: t("Rutin") }]} value={jenis} onChange={onJenis}
+            counts={{ rutin: tagihanTertua(data.rutin.filter((r) => r.aktif)).length || undefined }} />
+          {jenis !== "rutin" && <Segmented<"bulan" | "semua"> label={t("Rentang")} items={[{ id: "bulan", label: t("Bulan aktif") }, { id: "semua", label: t("Semua bulan") }]} value={rentang} onChange={(r) => { setRentang(r); setBatas(60); }} />}
+          {jenis !== "rutin" && rentang === "bulan" && <MonthNav value={ym} onChange={onBulan} />}
           <div className="ml-auto flex gap-2 max-sm:w-full">
-            <button type="button" className="dw-btn dw-btn-ink max-sm:flex-1" onClick={jenis === "keluar" ? onCatat : onCatatMasuk}><Plus size={16} aria-hidden="true" />{jenis === "keluar" ? t("Catat") : t("Catat pemasukan")}</button>
+            <button type="button" className="dw-btn dw-btn-ink max-sm:flex-1" onClick={jenis === "keluar" ? onCatat : jenis === "masuk" ? onCatatMasuk : onTambahRutin}><Plus size={16} aria-hidden="true" />{jenis === "keluar" ? t("Catat") : jenis === "masuk" ? t("Catat pemasukan") : t("Tambah tagihan rutin")}</button>
           </div>
         </div>
         {jenis === "keluar" && <div className="flex flex-wrap items-center gap-2.5">
@@ -94,6 +100,7 @@ export function ExpensesView({ data, jenis, onJenis, onBulan, onCatat, onUbah, o
         </div>}
       </motion.div>
 
+      {jenis === "rutin" && <RecurringList data={data} onTambah={onTambahRutin} onUbah={onUbahRutin} />}
       {jenis === "masuk" && <IncomeList data={data} rentang={rentang} onCatat={onCatatMasuk} onUbah={onUbahMasuk} onHapus={onHapusMasuk} toast={toast} />}
 
       {jenis === "keluar" && <Land i={4} className="dw-pane overflow-hidden" label={t("Riwayat pengeluaran")}>
