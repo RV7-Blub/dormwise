@@ -48,7 +48,8 @@ import { ShoppingView } from "./dormwise/shopping-view";
 import { SettingsView } from "./dormwise/settings-view";
 import { GateView } from "./dormwise/gate-view";
 import { ImportSheet } from "./dormwise/import-sheet";
-import type { CatatAwal, ToastTone, View } from "./dormwise/types";
+import { IncomeSheet } from "./dormwise/income";
+import type { CatatAwal, CatatMasuk, ToastTone, View } from "./dormwise/types";
 
 export interface DormWiseDashboardProps {
   className?: string;
@@ -76,6 +77,8 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
   useLiquidGlass(rootRef);
   const [view, setView] = useState<View>("ringkasan");
   const [catat, setCatat] = useState<CatatAwal | null>(null);
+  const [catatMasuk, setCatatMasuk] = useState<CatatMasuk | null>(null);
+  const [jenisRiwayat, setJenisRiwayat] = useState<"keluar" | "masuk">("keluar");
   const [impor, setImpor] = useState(false);
   const tutupImpor = useCallback(() => setImpor(false), []);
   const [bell, setBell] = useState(false);
@@ -289,8 +292,10 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
 
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={view} exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}>
-                {view === "ringkasan" && <DashboardView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onGo={go} onCatat={() => setCatat({ mode: "lain" })} onImpor={() => setImpor(true)} />}
-                {view === "pengeluaran" && <ExpensesView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onCatat={() => setCatat({ mode: "lain" })} onUbah={(x) => setCatat({ mode: x.kode ? "beli" : "lain", ubah: x.id })} onHapus={aksi.hapusTransaksi} toast={toast} />}
+                {view === "ringkasan" && <DashboardView data={data} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onGo={go} onCatat={() => setCatat({ mode: "lain" })} onCatatMasuk={() => setCatatMasuk({})}
+                  onRiwayatMasuk={() => { setJenisRiwayat("masuk"); go("pengeluaran"); }} onImpor={() => setImpor(true)} />}
+                {view === "pengeluaran" && <ExpensesView data={data} jenis={jenisRiwayat} onJenis={setJenisRiwayat} onBulan={(b) => aksi.aturPengaturan({ bulanAktif: b })} onCatat={() => setCatat({ mode: "lain" })} onUbah={(x) => setCatat({ mode: x.kode ? "beli" : "lain", ubah: x.id })} onHapus={aksi.hapusTransaksi}
+                  onCatatMasuk={() => setCatatMasuk({})} onUbahMasuk={(m) => setCatatMasuk({ ubah: m.id })} onHapusMasuk={aksi.hapusPemasukan} toast={toast} />}
                 {view === "stok" && <StockView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
                 {view === "belanja" && <ShoppingView data={data} aksi={aksi} onCatat={setCatat} toast={toast} />}
                 {view === "pengaturan" && <SettingsView data={data} aksi={aksi} gagalSimpan={gagalSimpan} rusak={rusak} onTema={setTema} onPalet={setPalet} toast={toast} />}
@@ -301,6 +306,7 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
 
         <ImportSheet open={impor} data={data} aksi={aksi} onClose={tutupImpor} toast={toast} />
         <ExpenseSheet awal={catat} data={data} onClose={() => setCatat(null)} onBeli={aksi.catatPembelian} onLain={aksi.catatLain} onUbah={aksi.ubahTransaksi} toast={toast} />
+        <IncomeSheet awal={catatMasuk} data={data} onClose={() => setCatatMasuk(null)} onCatat={aksi.catatPemasukan} onUbah={aksi.ubahPemasukan} toast={toast} />
 
         <AnimatePresence>
           {!siap && <GateView pengaturan={p} rusak={rusak} onMulai={(d, pesan) => { aksi.mulai(d); setView("ringkasan"); toast(pesan); }} />}

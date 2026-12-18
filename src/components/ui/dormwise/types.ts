@@ -3,6 +3,11 @@ export type View = "ringkasan" | "pengeluaran" | "stok" | "belanja" | "pengatura
 export type ToastTone = "ok" | "warn";
 export type ToastFn = (text: string, tone?: ToastTone) => void;
 
+/** Membuka lembar "Catat pemasukan"; ubah = id pemasukan yang diubah. */
+export interface CatatMasuk {
+  ubah?: string;
+}
+
 /** Cara membuka lembar "Catat pengeluaran" dari halaman mana pun. */
 export interface CatatAwal {
   mode: "beli" | "lain";

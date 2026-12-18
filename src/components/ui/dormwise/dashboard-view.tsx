@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react";
-import { ArrowRight, Clock, Plus, Upload } from "lucide-react";
+import { ArrowRight, Clock, Plus, Upload, Wallet } from "lucide-react";
 import {
   angka,
+  arusKas,
   barangFavorit,
   bulanIni,
   desimal,
@@ -548,8 +549,52 @@ function StatsCard({ list, ym }: { list: Transaksi[]; ym: string }) {
   );
 }
 
+/* ── arus kas: pemasukan − pengeluaran ──────────────────────────────────── */
+function CashflowCard({ data, ym, onCatatMasuk, onRiwayatMasuk }: { data: DataDormWise; ym: string; onCatatMasuk: () => void; onRiwayatMasuk: () => void }) {
+  const { masuk, keluar, saldo } = arusKas(data, ym);
+  const rasio = masuk > 0 ? keluar / masuk : 0;
+  /* belum ada pemasukan: sisa uang belum bisa dihitung, jadi jangan tampil minus */
+  const angkaKas: { label: string; value: number; tone: string; format: (n: number) => string }[] = [
+    { label: t("Pemasukan"), value: masuk, tone: "var(--dw-up)", format: (n) => `+${rupiah(n)}` },
+    { label: t("Pengeluaran"), value: keluar, tone: "var(--dw-text)", format: (n) => `−${rupiah(n)}` },
+    { label: t("Sisa uang"), value: masuk > 0 ? saldo : 0, tone: masuk <= 0 ? "var(--dw-faint)" : saldo < 0 ? "var(--dw-down)" : "var(--dw-up)", format: masuk > 0 ? rupiah : () => "—" },
+  ];
+  return (
+    <>
+      <header className="mb-3.5 flex min-h-8 flex-wrap items-center gap-2">
+        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">{t("Arus kas {bulan}", { bulan: labelBulan(ym) })} <InfoDot text={t("Pemasukan dikurangi pengeluaran di bulan aktif. Beda dengan sisa anggaran, ini uang yang benar-benar tersisa.")} /></h2>
+        <div className="ml-auto flex gap-2">
+          {data.pemasukan.length > 0 && <button type="button" className="dw-btn dw-btn-sm dw-btn-ghost" onClick={onRiwayatMasuk}>{t("Riwayat")}</button>}
+          <button type="button" className="dw-btn dw-btn-sm" onClick={onCatatMasuk}><Wallet size={15} aria-hidden="true" />{t("Catat pemasukan")}</button>
+        </div>
+      </header>
+      <dl className="m-0 grid grid-cols-3 gap-4 max-sm:gap-2">
+        {angkaKas.map((x) => (
+          <div key={x.label} className="grid min-w-0 gap-0.5">
+            <dt className="dw-faint text-[12px] font-semibold">{x.label}</dt>
+            <dd className="m-0 truncate text-[clamp(15px,2.2vw,22px)] font-semibold tracking-[-0.02em]" style={{ color: x.tone }}>
+              <Count value={x.value} format={x.format} duration={0.9} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="relative mt-3.5 h-2.5 overflow-hidden rounded-full bg-[var(--dw-up-soft)]" aria-hidden="true">
+        <motion.span className="absolute inset-y-0 left-0 rounded-full" style={{ background: rasio > 1 ? "var(--dw-down)" : "var(--dw-c1)" }}
+          initial={{ width: 0 }} animate={{ width: `${Math.min(1, rasio) * 100}%` }} transition={{ duration: 0.9, ease: EXPO }} />
+      </div>
+      <p className="dw-muted mt-2 text-[12.5px]">
+        {masuk <= 0
+          ? t("Belum ada pemasukan bulan ini. Catat kiriman atau gaji supaya sisa uangmu kelihatan.")
+          : saldo < 0
+            ? t("Pengeluaran lebih besar {uang} dari pemasukan bulan ini.", { uang: rupiah(-saldo) })
+            : t("Terpakai {persen} dari pemasukan bulan ini.", { persen: persen(rasio) })}
+      </p>
+    </>
+  );
+}
+
 /* ── halaman ringkasan ──────────────────────────────────────────────────── */
-export function DashboardView({ data, onBulan, onGo, onCatat, onImpor }: { data: DataDormWise; onBulan: (ym: string) => void; onGo: (v: View) => void; onCatat: () => void; onImpor: () => void }) {
+export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRiwayatMasuk, onImpor }: { data: DataDormWise; onBulan: (ym: string) => void; onGo: (v: View) => void; onCatat: () => void; onCatatMasuk: () => void; onRiwayatMasuk: () => void; onImpor: () => void }) {
   const p = data.pengaturan;
   const ym = p.bulanAktif;
   const prevYm = geserBulan(ym, -1);
@@ -606,13 +651,17 @@ export function DashboardView({ data, onBulan, onGo, onCatat, onImpor }: { data:
             </KpiTile>
           </section>
 
+          <Land i={1} className="dw-pane col-span-12 p-5 max-sm:p-4" label={t("Arus kas")}>
+            <CashflowCard data={data} ym={ym} onCatatMasuk={onCatatMasuk} onRiwayatMasuk={onRiwayatMasuk} />
+          </Land>
+
           <Land i={1} className="dw-ocean col-span-12 flex flex-col p-5 max-sm:p-4 @min-[700px]:grid @min-[700px]:grid-cols-2 @min-[700px]:items-center @min-[700px]:gap-x-6 @min-[1100px]:col-span-4 @min-[1100px]:flex" label={t("Pemakaian anggaran")}>
             <header className="mb-3.5 flex min-h-8 items-center @min-[700px]:col-span-2"><h2 className="flex items-center gap-1.5 text-[15px] font-semibold">{t("Pemakaian anggaran")} <InfoDot text={t("Peringatan muncul saat pengeluaran mencapai 90% dan saat melewati 100% anggaran.")} /></h2></header>
             <BudgetGauge rasio={st.rasio} anggaran={p.anggaran} />
             <div className="flex flex-col @min-[1100px]:contents">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={judul} className="mt-4 grid gap-1" aria-live="polite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: { duration: 0.2 } }} transition={{ duration: 0.5, ease: CALM }}>
-                  <h3 className="flex items-center gap-2 text-sm font-semibold"><span className="dw-badge" data-s={st.level}>{st.level === "aman" ? t("Aman") : st.level === "waspada" ? "≥ 90%" : "> 100%"}</span>{judul}</h3>
+                  <h3 className="flex items-center gap-2 text-sm font-semibold">{p.anggaran > 0 && <span className="dw-badge" data-s={st.level}>{st.level === "aman" ? t("Aman") : st.level === "waspada" ? "≥ 90%" : "> 100%"}</span>}{judul}</h3>
                   <p className="dw-muted text-[13px]">{catatan}</p>
                 </motion.div>
               </AnimatePresence>

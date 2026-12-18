@@ -12,6 +12,7 @@ import {
   totalDari,
   trxBulan,
   type DataDormWise,
+  type Pemasukan,
   type Transaksi,
 } from "@/lib/dormwise";
 import { t } from "@/lib/i18n";
@@ -19,15 +20,22 @@ import { t } from "@/lib/i18n";
 /* di dalam .map((t) => ...) nama t dipakai untuk transaksi, jadi penerjemah dipanggil tr */
 const tr = t;
 import { ConfirmButton, EmptyState, Land, MonthNav, Segmented, Sheet, StatStrip, Thumb } from "./primitives";
+import { IncomeList, IncomeStats } from "./income";
 import type { ToastFn } from "./types";
 
 /** Menu 5 "Riwayat pengeluaran": per bulan atau semua bulan, bisa diubah dan dihapus. "Semua" di filter kategori adalah penanda internal. */
-export function ExpensesView({ data, onBulan, onCatat, onUbah, onHapus, toast }: {
+export function ExpensesView({ data, jenis, onJenis, onBulan, onCatat, onUbah, onHapus, onCatatMasuk, onUbahMasuk, onHapusMasuk, toast }: {
   data: DataDormWise;
+  /** Tab pengeluaran / pemasukan; disimpan di induk supaya kartu Arus kas bisa langsung membuka tab pemasukan. */
+  jenis: "keluar" | "masuk";
+  onJenis: (j: "keluar" | "masuk") => void;
   onBulan: (ym: string) => void;
   onCatat: () => void;
   onUbah: (x: Transaksi) => void;
   onHapus: (id: string) => void;
+  onCatatMasuk: () => void;
+  onUbahMasuk: (m: Pemasukan) => void;
+  onHapusMasuk: (id: string) => void;
   toast: ToastFn;
 }) {
   const ym = data.pengaturan.bulanAktif;
@@ -52,22 +60,24 @@ export function ExpensesView({ data, onBulan, onCatat, onUbah, onHapus, toast }:
 
   return (
     <div className="flex flex-col gap-4">
-      <StatStrip items={[
+      {jenis === "masuk" && <IncomeStats data={data} rentang={rentang} />}
+      {jenis === "keluar" && <StatStrip items={[
         { label: rentang === "bulan" ? t("Total {bulan}", { bulan: labelBulan(ym) }) : t("Total semua bulan"), value: total, format: rupiah, meta: aktifKat === "Semua" ? t("semua kategori") : labelKategori(aktifKat) },
         { label: t("Jumlah transaksi"), value: shown.length, format: angka, meta: rentang === "bulan" ? t("{n} hari berjalan", { n: hari }) : t("sejak awal pencatatan") },
         { label: t("Rata-rata per transaksi"), value: shown.length ? total / shown.length : 0, format: rupiah, meta: hari ? t("{uang} per hari", { uang: rupiah(total / hari) }) : "—" },
         { label: t("Pengeluaran tertinggi"), value: tertinggi?.total ?? 0, format: rupiah, meta: tertinggi ? `${tertinggi.nama} · ${labelTanggal(tertinggi.tanggal, false)}` : "—" },
-      ]} />
+      ]} />}
 
       <motion.div className="grid gap-3" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}>
         <div className="flex flex-wrap items-center gap-2.5">
+          <Segmented<"keluar" | "masuk"> label={t("Jenis")} items={[{ id: "keluar", label: t("Pengeluaran") }, { id: "masuk", label: t("Pemasukan") }]} value={jenis} onChange={onJenis} />
           <Segmented<"bulan" | "semua"> label={t("Rentang")} items={[{ id: "bulan", label: t("Bulan aktif") }, { id: "semua", label: t("Semua bulan") }]} value={rentang} onChange={(r) => { setRentang(r); setBatas(60); }} />
           {rentang === "bulan" && <MonthNav value={ym} onChange={onBulan} />}
           <div className="ml-auto flex gap-2 max-sm:w-full">
-            <button type="button" className="dw-btn dw-btn-ink max-sm:flex-1" onClick={onCatat}><Plus size={16} aria-hidden="true" />{t("Catat")}</button>
+            <button type="button" className="dw-btn dw-btn-ink max-sm:flex-1" onClick={jenis === "keluar" ? onCatat : onCatatMasuk}><Plus size={16} aria-hidden="true" />{jenis === "keluar" ? t("Catat") : t("Catat pemasukan")}</button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        {jenis === "keluar" && <div className="flex flex-wrap items-center gap-2.5">
           <div className="dw-noscroll -m-[3px] flex max-w-full gap-1.5 overflow-x-auto p-[3px]" role="group" aria-label={t("Kategori")}>
             {kategori.map((k) => (
               <button key={k} type="button" aria-pressed={aktifKat === k} onClick={() => setKat(k)}
@@ -81,10 +91,12 @@ export function ExpensesView({ data, onBulan, onCatat, onUbah, onHapus, toast }:
             <Search size={16} className="dw-faint pointer-events-none absolute left-[13px] top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input className="dw-input rounded-full pl-9" placeholder={t("Cari nama, kode, atau keterangan")} value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
-        </div>
+        </div>}
       </motion.div>
 
-      <Land i={4} className="dw-pane overflow-hidden" label={t("Riwayat pengeluaran")}>
+      {jenis === "masuk" && <IncomeList data={data} rentang={rentang} onCatat={onCatatMasuk} onUbah={onUbahMasuk} onHapus={onHapusMasuk} toast={toast} />}
+
+      {jenis === "keluar" && <Land i={4} className="dw-pane overflow-hidden" label={t("Riwayat pengeluaran")}>
         <div className="dw-scroll overflow-x-auto">
           <table className="w-full border-collapse text-[13.5px]">
             <thead>
@@ -139,7 +151,7 @@ export function ExpensesView({ data, onBulan, onCatat, onUbah, onHapus, toast }:
             </div>
           )}
         </div>
-      </Land>
+      </Land>}
 
       <Sheet
         open={!!buka}

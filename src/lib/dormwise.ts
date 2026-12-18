@@ -37,6 +37,16 @@ export interface ItemBelanja {
   catatan: string;
 }
 
+/** Uang masuk: kiriman orang tua, beasiswa, gaji kerja paruh waktu ... */
+export interface Pemasukan {
+  id: string;
+  /** YYYY-MM-DD */
+  tanggal: string;
+  sumber: string;
+  jumlah: number;
+  keterangan: string;
+}
+
 export interface Pengaturan {
   /** Anggaran per bulan, dalam rupiah. */
   anggaran: number;
@@ -52,13 +62,16 @@ export interface DataDormWise {
   barang: Barang[];
   transaksi: Transaksi[];
   belanja: ItemBelanja[];
+  /** Cadangan lama (sebelum fitur pemasukan) tidak punya ini; dianggap kosong. */
+  pemasukan: Pemasukan[];
   pengaturan: Pengaturan;
 }
 
 export const KATEGORI_BARANG = ["Makanan", "Minuman", "Kebersihan", "Perlengkapan"];
 export const KATEGORI_LAIN = ["Makan", "Transportasi", "Listrik & Air", "Pulsa & Internet", "Laundry", "Kuliah", "Lainnya"];
+export const SUMBER_PEMASUKAN = ["Kiriman orang tua", "Beasiswa", "Kerja paruh waktu", "Lainnya"];
 /** Kategori bawaan disimpan dalam bahasa Indonesia; yang tampil diterjemahkan. Kategori buatan sendiri tampil apa adanya. */
-export const labelKategori = (k: string) => ([...KATEGORI_BARANG, ...KATEGORI_LAIN].includes(k) ? t(k) : k);
+export const labelKategori = (k: string) => ([...KATEGORI_BARANG, ...KATEGORI_LAIN, ...SUMBER_PEMASUKAN].includes(k) ? t(k) : k);
 
 /* ── format ─────────────────────────────────────────────────────────────── */
 /** Angka desimal dengan pemisah sesuai bahasa: 1,5 (Indonesia) atau 1.5 (Inggris). */
@@ -214,6 +227,15 @@ export function pesanAnggaran(total: number, anggaran: number): [string, string]
 /* ── statistik ──────────────────────────────────────────────────────────── */
 export const trxBulan = (trx: Transaksi[], ym: string) => trx.filter((t) => t.tanggal.startsWith(ym));
 export const totalDari = (l: Transaksi[]) => l.reduce((s, t) => s + t.total, 0);
+/* ── pemasukan ──────────────────────────────────────────────────────────── */
+export const masukBulan = (l: Pemasukan[], ym: string) => l.filter((m) => m.tanggal.startsWith(ym));
+export const totalMasuk = (l: Pemasukan[]) => l.reduce((s, m) => s + m.jumlah, 0);
+/** Arus kas sebulan: pemasukan dikurangi pengeluaran di bulan itu. */
+export function arusKas(d: Pick<DataDormWise, "transaksi" | "pemasukan">, ym: string) {
+  const masuk = totalMasuk(masukBulan(d.pemasukan, ym));
+  const keluar = totalDari(trxBulan(d.transaksi, ym));
+  return { masuk, keluar, saldo: masuk - keluar };
+}
 export function perBulan(trx: Transaksi[], tahun: number) {
   const total = Array<number>(12).fill(0);
   const jumlah = Array<number>(12).fill(0);
@@ -338,6 +360,12 @@ export function keCSV(trx: Transaksi[]) {
   return rows.map((r) => r.map(esc).join(",")).join("\n") + "\n";
 }
 
+export function keCSVPemasukan(l: Pemasukan[]) {
+  const esc = (v: string | number) => (/[",;\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const rows: (string | number)[][] = [["tanggal", "sumber", "jumlah", "keterangan"], ...l.map((m) => [m.tanggal, m.sumber, m.jumlah, m.keterangan])];
+  return rows.map((r) => r.map(esc).join(",")).join("\n") + "\n";
+}
+
 export function unduh(namaFile: string, isi: string, tipe: string) {
   try {
     const url = URL.createObjectURL(new Blob([isi], { type: tipe }));
@@ -362,7 +390,7 @@ export const PENGATURAN_AWAL: Pengaturan = { anggaran: 900000, bulanAktif: bulan
 
 /** Kanvas kosong: belum ada barang, transaksi, maupun anggaran. */
 export function dataKosong(p: Partial<Pengaturan> = {}): DataDormWise {
-  return { versi: 1, barang: [], transaksi: [], belanja: [], pengaturan: { ...PENGATURAN_AWAL, anggaran: 0, bulanAktif: bulanIni(), nama: t(PENGATURAN_AWAL.nama), ...p } };
+  return { versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], pengaturan: { ...PENGATURAN_AWAL, anggaran: 0, bulanAktif: bulanIni(), nama: t(PENGATURAN_AWAL.nama), ...p } };
 }
 
 export function validasiCadangan(x: unknown): DataDormWise | null {
@@ -385,6 +413,9 @@ export function validasiCadangan(x: unknown): DataDormWise | null {
   const belanja: ItemBelanja[] = (d.belanja as Record<string, unknown>[])
     .filter((i) => i && str(i.kode) && kodeUnik.has(i.kode) && nonNeg(i.jumlah) && (i.jumlah as number) > 0)
     .map((i) => ({ kode: i.kode as string, jumlah: i.jumlah as number, catatan: str(i.catatan) ? i.catatan : "" }));
+  const pemasukan: Pemasukan[] = (Array.isArray(d.pemasukan) ? (d.pemasukan as Record<string, unknown>[]) : [])
+    .filter((m) => m && str(m.id) && str(m.tanggal) && tanggalValid(m.tanggal) && str(m.sumber) && m.sumber.trim() !== "" && nonNeg(m.jumlah))
+    .map((m) => ({ id: m.id as string, tanggal: m.tanggal as string, sumber: m.sumber as string, jumlah: m.jumlah as number, keterangan: str(m.keterangan) ? m.keterangan : "" }));
   const p = d.pengaturan as Record<string, unknown>;
   const pengaturan: Pengaturan = {
     anggaran: nonNeg(p.anggaran) ? p.anggaran : PENGATURAN_AWAL.anggaran,
@@ -393,7 +424,7 @@ export function validasiCadangan(x: unknown): DataDormWise | null {
     tema: p.tema === "dark" ? "dark" : "light",
     palet: p.palet === "mono" || p.palet === "ocean" || p.palet === "sage" ? p.palet : "pastel",
   };
-  return { versi: 1, barang: barangUnik, transaksi, belanja, pengaturan };
+  return { versi: 1, barang: barangUnik, transaksi, belanja, pemasukan, pengaturan };
 }
 
 /* ── data contoh ────────────────────────────────────────────────────────── */
@@ -470,6 +501,7 @@ export function buatDataContoh(hari = hariIni()): DataDormWise {
     const b = cari(kode);
     tambah(tgl, kode, b.nama, b.kategori, jumlah, b.harga);
   };
+  const masuk: Pemasukan[] = [];
   const MAKAN = ["Nasi padang", "Ayam geprek", "Bakso", "Mie ayam", "Nasi goreng", "Warteg", "Soto ayam", "Pecel lele"];
   for (let k = 11; k >= 0; k--) {
     const ym = geserBulan(ymAkhir, -k);
@@ -477,6 +509,8 @@ export function buatDataContoh(hari = hariIni()): DataDormWise {
     const ada = (d: number) => d <= maks;
     const tgl = (d: number) => `${ym}-${pad(d)}`;
     const faktor = 0.8 + r() * 0.45;
+    if (ada(1)) masuk.push({ id: `m${k}a`, tanggal: tgl(1), sumber: "Kiriman orang tua", jumlah: 1000000, keterangan: "" });
+    if (k % 2 === 0 && ada(20)) masuk.push({ id: `m${k}b`, tanggal: tgl(20), sumber: "Kerja paruh waktu", jumlah: 150000 + ((k * 7) % 4) * 50000, keterangan: "Jaga stan" });
     if (ada(1)) tambah(tgl(1), "", "Token listrik", "Listrik & Air", 1, 100000);
     if (ada(2)) beli(tgl(2), "BRS01", 1);
     for (const d of [3, 10, 17, 24]) if (ada(d)) beli(tgl(d), "GLN01", 1);
@@ -508,6 +542,7 @@ export function buatDataContoh(hari = hariIni()): DataDormWise {
     barang: katalog,
     transaksi: trx,
     belanja: [{ kode: "TLR01", jumlah: 1, catatan: "Untuk sarapan" }],
+    pemasukan: masuk.sort((a, b) => a.tanggal.localeCompare(b.tanggal)),
     pengaturan: { ...PENGATURAN_AWAL, bulanAktif: ymAkhir },
   };
 }

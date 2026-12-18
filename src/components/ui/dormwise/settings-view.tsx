@@ -6,6 +6,7 @@ import {
   bulanValid,
   cekTeks,
   keCSV,
+  keCSVPemasukan,
   keTSV,
   labelBulan,
   rupiah,
@@ -75,6 +76,10 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
       jalan: () => { const f = `dormwise-${t("semua")}.csv`; unduh(f, keCSV(urutTanggal(data.transaksi)), "text/csv"); toast(t("Diekspor: {file} ({n} transaksi)", { file: f, n: data.transaksi.length })); },
     },
     {
+      id: "csv-masuk", icon: FileSpreadsheet, judul: t("Semua pemasukan (.csv)"), desc: t("{n} pemasukan sejak awal pencatatan", { n: angka(data.pemasukan.length) }), jumlah: data.pemasukan.length,
+      jalan: () => { const f = `dormwise-${t("pemasukan")}.csv`; unduh(f, keCSVPemasukan([...data.pemasukan].sort((a, b) => a.tanggal.localeCompare(b.tanggal))), "text/csv"); toast(t("Diekspor: {file} ({n} pemasukan)", { file: f, n: data.pemasukan.length })); },
+    },
+    {
       id: "tsv", icon: FileSpreadsheet, judul: t("Katalog barang (.tsv)"), desc: t("{n} barang, bisa dibuka di Excel", { n: angka(data.barang.length) }), jumlah: data.barang.length,
       jalan: () => { const f = `${t("katalog")}-dormwise.tsv`; unduh(f, keTSV(data.barang), "text/tab-separated-values"); toast(t("Katalog diekspor ke {file}", { file: f })); },
     },
@@ -134,6 +139,7 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
           <span className="dw-well grid h-11 w-11 flex-none place-items-center rounded-[14px]"><Database size={20} aria-hidden="true" /></span>
           <span className="dw-muted text-[13.5px]">
             {t("{barang} barang · {trx} transaksi · {belanja} item belanja", { barang: angka(data.barang.length), trx: angka(data.transaksi.length), belanja: angka(data.belanja.length) })}
+            {data.pemasukan.length > 0 && ` · ${t("{n} pemasukan", { n: angka(data.pemasukan.length) })}`}
           </span>
         </div>
         <section aria-labelledby="dw-set-ekspor" className="grid gap-2.5 border-t border-[var(--dw-line)] pt-4">
@@ -157,7 +163,7 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
             <ConfirmButton className="dw-btn" confirmLabel={t("Ganti semua data? Klik lagi")} onConfirm={() => { aksi.muatContoh(); toast(t("Data contoh dimuat")); }}>
               <RotateCcw size={16} aria-hidden="true" />{t("Muat data contoh")}
             </ConfirmButton>
-            <ConfirmButton className="dw-btn" confirmLabel={t("Hapus permanen? Klik lagi")} onConfirm={() => { aksi.hapusSemua(); toast(t("Semua barang, transaksi, dan daftar belanja dihapus")); }}>
+            <ConfirmButton className="dw-btn" confirmLabel={t("Hapus permanen? Klik lagi")} onConfirm={() => { aksi.hapusSemua(); toast(t("Semua barang, transaksi, pemasukan, dan daftar belanja dihapus")); }}>
               <Trash2 size={16} aria-hidden="true" />{t("Hapus semua data")}
             </ConfirmButton>
             <ConfirmButton className="dw-btn" confirmLabel={t("Hapus data & kembali? Klik lagi")} onConfirm={aksi.keGerbang}>

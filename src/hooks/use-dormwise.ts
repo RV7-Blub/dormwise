@@ -9,6 +9,7 @@ import {
   validasiCadangan,
   type Barang,
   type DataDormWise,
+  type Pemasukan,
   type Pengaturan,
   type Transaksi,
 } from "@/lib/dormwise";
@@ -30,7 +31,8 @@ function uraikan(raw: string): { data: DataDormWise | null; utuh: boolean } {
   try {
     const asli = JSON.parse(raw);
     const data = validasiCadangan(asli);
-    const utuh = !!data && (["barang", "transaksi", "belanja"] as const).every((k) => data[k].length === asli[k].length);
+    const utuh = !!data && (["barang", "transaksi", "belanja"] as const).every((k) => data[k].length === asli[k].length)
+      && data.pemasukan.length === (Array.isArray(asli.pemasukan) ? asli.pemasukan.length : 0);
     return { data, utuh };
   } catch {
     return { data: null, utuh: false };
@@ -53,6 +55,8 @@ const idBaru = () => `t${Date.now().toString(36)}${Math.random().toString(36).sl
 
 export interface InputPembelian { kode: string; jumlah: number; hargaSatuan: number; tanggal: string; keterangan: string; perbaruiHarga?: boolean }
 export interface InputLain { nama: string; kategori: string; total: number; tanggal: string; keterangan: string }
+
+export type InputPemasukan = Omit<Pemasukan, "id">;
 
 export type InputUbah = Pick<Transaksi, "nama" | "kategori" | "jumlah" | "hargaSatuan" | "total" | "tanggal" | "keterangan">;
 
@@ -208,6 +212,17 @@ export function useDormWise() {
 
   const hapusTransaksi = useCallback((id: string) => setData((d) => ({ ...d, transaksi: d.transaksi.filter((t) => t.id !== id) })), []);
 
+  /* Pemasukan (fitur web): kiriman, beasiswa, gaji paruh waktu */
+  const catatPemasukan = useCallback((x: InputPemasukan) => setData((d) => ({
+    ...d,
+    pemasukan: [...d.pemasukan, { ...x, id: idBaru(), sumber: x.sumber.trim(), keterangan: x.keterangan.trim() }],
+  })), []);
+  const ubahPemasukan = useCallback((id: string, x: InputPemasukan) => setData((d) => ({
+    ...d,
+    pemasukan: d.pemasukan.map((m) => (m.id === id ? { ...m, ...x, sumber: x.sumber.trim(), keterangan: x.keterangan.trim() } : m)),
+  })), []);
+  const hapusPemasukan = useCallback((id: string) => setData((d) => ({ ...d, pemasukan: d.pemasukan.filter((m) => m.id !== id) })), []);
+
   /* Menu 10: daftar belanja */
   const tambahBelanja = useCallback((kode: string, jumlah: number, catatan = "") => setData((d) => {
     const ada = d.belanja.find((i) => i.kode === kode);
@@ -257,13 +272,13 @@ export function useDormWise() {
     const c = buatDataContoh();
     return { ...c, pengaturan: { ...c.pengaturan, tema: d.pengaturan.tema, palet: d.pengaturan.palet, nama: d.pengaturan.nama } };
   }), []);
-  const hapusSemua = useCallback(() => setData((d) => ({ versi: 1, barang: [], transaksi: [], belanja: [], pengaturan: d.pengaturan })), []);
+  const hapusSemua = useCallback(() => setData((d) => ({ versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], pengaturan: d.pengaturan })), []);
 
   const aksi = useMemo(() => ({
     aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, ubahTransaksi, hapusTransaksi,
-    tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak,
+    catatPemasukan, ubahPemasukan, hapusPemasukan, tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak,
   }), [aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, ubahTransaksi, hapusTransaksi,
-    tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak]);
+    catatPemasukan, ubahPemasukan, hapusPemasukan, tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak]);
 
   return { data, gagalSimpan, rusak, siap, aksi: { ...aksi, tambahOtomatis } };
 }
