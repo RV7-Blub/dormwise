@@ -63,6 +63,29 @@ export interface Rutin {
   aktif: boolean;
 }
 
+/** Satu setoran ke target tabungan. jumlah negatif = uang diambil dari tabungan. */
+export interface Setoran {
+  id: string;
+  /** YYYY-MM-DD */
+  tanggal: string;
+  jumlah: number;
+  catatan: string;
+  /** true = uang yang sudah terkumpul sebelum target dibuat: tidak mengurangi arus kas dan tidak dihitung sebagai laju. */
+  awal?: boolean;
+}
+
+/** Target tabungan, misalnya laptop baru atau dana darurat. */
+export interface TargetTabungan {
+  id: string;
+  nama: string;
+  target: number;
+  /** YYYY-MM-DD; "" = tanpa tenggat. */
+  tenggat: string;
+  /** YYYY-MM-DD saat target dibuat. */
+  dibuat: string;
+  setoran: Setoran[];
+}
+
 export interface Pengaturan {
   /** Anggaran per bulan, dalam rupiah. */
   anggaran: number;
@@ -84,6 +107,8 @@ export interface DataDormWise {
   pemasukan: Pemasukan[];
   /** Cadangan lama (sebelum fitur rutin) tidak punya ini; dianggap kosong. */
   rutin: Rutin[];
+  /** Cadangan lama (sebelum fitur tabungan) tidak punya ini; dianggap kosong. */
+  tabungan: TargetTabungan[];
   pengaturan: Pengaturan;
 }
 
@@ -250,11 +275,15 @@ export const totalDari = (l: Transaksi[]) => l.reduce((s, t) => s + t.total, 0);
 /* ── pemasukan ──────────────────────────────────────────────────────────── */
 export const masukBulan = (l: Pemasukan[], ym: string) => l.filter((m) => m.tanggal.startsWith(ym));
 export const totalMasuk = (l: Pemasukan[]) => l.reduce((s, m) => s + m.jumlah, 0);
-/** Arus kas sebulan: pemasukan dikurangi pengeluaran di bulan itu. */
-export function arusKas(d: Pick<DataDormWise, "transaksi" | "pemasukan">, ym: string) {
+/** Total bersih yang ditabung di bulan ym (setoran dikurangi pengambilan), semua target. */
+export const ditabungBulan = (l: TargetTabungan[], ym: string) =>
+  l.reduce((s, tg) => s + tg.setoran.filter((x) => !x.awal && x.tanggal.startsWith(ym)).reduce((a, x) => a + x.jumlah, 0), 0);
+/** Arus kas sebulan: pemasukan dikurangi pengeluaran dan uang yang ditabung di bulan itu. */
+export function arusKas(d: Pick<DataDormWise, "transaksi" | "pemasukan"> & { tabungan?: TargetTabungan[] }, ym: string) {
   const masuk = totalMasuk(masukBulan(d.pemasukan, ym));
   const keluar = totalDari(trxBulan(d.transaksi, ym));
-  return { masuk, keluar, saldo: masuk - keluar };
+  const ditabung = ditabungBulan(d.tabungan ?? [], ym);
+  return { masuk, keluar, ditabung, saldo: masuk - keluar - ditabung };
 }
 export function perBulan(trx: Transaksi[], tahun: number) {
   const total = Array<number>(12).fill(0);
@@ -410,7 +439,7 @@ export const PENGATURAN_AWAL: Pengaturan = { anggaran: 900000, anggaranKategori:
 
 /** Kanvas kosong: belum ada barang, transaksi, maupun anggaran. */
 export function dataKosong(p: Partial<Pengaturan> = {}): DataDormWise {
-  return { versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], rutin: [], pengaturan: { ...PENGATURAN_AWAL, anggaran: 0, bulanAktif: bulanIni(), nama: t(PENGATURAN_AWAL.nama), ...p } };
+  return { versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], rutin: [], tabungan: [], pengaturan: { ...PENGATURAN_AWAL, anggaran: 0, bulanAktif: bulanIni(), nama: t(PENGATURAN_AWAL.nama), ...p } };
 }
 
 export function validasiCadangan(x: unknown): DataDormWise | null {
@@ -446,6 +475,15 @@ export function validasiCadangan(x: unknown): DataDormWise | null {
       frekuensi: r.frekuensi as Rutin["frekuensi"], hari: r.hari as number, mulai: r.mulai as string,
       terakhir: str(r.terakhir) && tanggalValid(r.terakhir) ? r.terakhir : "", aktif: r.aktif !== false,
     }));
+  const tabungan: TargetTabungan[] = (Array.isArray(d.tabungan) ? (d.tabungan as Record<string, unknown>[]) : [])
+    .filter((tg) => tg && str(tg.id) && str(tg.nama) && tg.nama.trim() !== "" && nonNeg(tg.target) && (tg.target as number) > 0
+      && str(tg.dibuat) && tanggalValid(tg.dibuat) && (tg.tenggat === undefined || tg.tenggat === "" || (str(tg.tenggat) && tanggalValid(tg.tenggat))))
+    .map((tg) => ({
+      id: tg.id as string, nama: tg.nama as string, target: tg.target as number, tenggat: str(tg.tenggat) ? tg.tenggat : "", dibuat: tg.dibuat as string,
+      setoran: (Array.isArray(tg.setoran) ? (tg.setoran as Record<string, unknown>[]) : [])
+        .filter((x) => x && str(x.id) && str(x.tanggal) && tanggalValid(x.tanggal) && typeof x.jumlah === "number" && Number.isFinite(x.jumlah) && x.jumlah !== 0)
+        .map((x) => ({ id: x.id as string, tanggal: x.tanggal as string, jumlah: x.jumlah as number, catatan: str(x.catatan) ? x.catatan : "", ...(x.awal === true ? { awal: true } : {}) })),
+    }));
   const p = d.pengaturan as Record<string, unknown>;
   const pengaturan: Pengaturan = {
     anggaran: nonNeg(p.anggaran) ? p.anggaran : PENGATURAN_AWAL.anggaran,
@@ -458,7 +496,7 @@ export function validasiCadangan(x: unknown): DataDormWise | null {
     tema: p.tema === "dark" ? "dark" : "light",
     palet: p.palet === "mono" || p.palet === "ocean" || p.palet === "sage" ? p.palet : "pastel",
   };
-  return { versi: 1, barang: barangUnik, transaksi, belanja, pemasukan, rutin, pengaturan };
+  return { versi: 1, barang: barangUnik, transaksi, belanja, pemasukan, rutin, tabungan, pengaturan };
 }
 
 /* ── data contoh ────────────────────────────────────────────────────────── */
@@ -584,6 +622,22 @@ export function buatDataContoh(hari = hariIni()): DataDormWise {
     /* sengaja belum dicatat bulan ini, supaya contoh tagihan jatuh tempo kelihatan */
     { id: "r3", nama: "Iuran kebersihan kos", kategori: "Lainnya", nominal: 20000, frekuensi: "bulanan", hari: 15, mulai, terakhir: terakhirBulanan(15, true), aktif: true },
   ];
+  /* tabungan contoh: laptop (tenggat 6 bulan lagi) disetor tiap tanggal 2 sejak 5 bulan lalu, dana darurat tanpa tenggat */
+  const setorLaptop: Setoran[] = [];
+  for (let k = 4; k >= 0; k--) {
+    const ym = geserBulan(ymAkhir, -k);
+    if (k > 0 || Number(hari.slice(8, 10)) >= 2) setorLaptop.push({ id: `s${k}`, tanggal: `${ym}-02`, jumlah: k % 2 ? 250000 : 300000, catatan: "" });
+  }
+  const tabungan: TargetTabungan[] = [
+    { id: "tg1", nama: "Laptop baru", target: 6000000, tenggat: `${geserBulan(ymAkhir, 6)}-30`.replace(/-02-30$/, "-02-28"), dibuat: `${geserBulan(ymAkhir, -4)}-01`, setoran: setorLaptop },
+    {
+      id: "tg2", nama: "Dana darurat", target: 1000000, tenggat: "", dibuat: `${geserBulan(ymAkhir, -3)}-01`,
+      setoran: [
+        { id: "d1", tanggal: `${geserBulan(ymAkhir, -3)}-20`, jumlah: 100000, catatan: "Sisa gaji jaga stan" },
+        { id: "d2", tanggal: `${geserBulan(ymAkhir, -1)}-20`, jumlah: 150000, catatan: "" },
+      ],
+    },
+  ];
   return {
     versi: 1,
     barang: katalog,
@@ -591,6 +645,7 @@ export function buatDataContoh(hari = hariIni()): DataDormWise {
     belanja: [{ kode: "TLR01", jumlah: 1, catatan: "Untuk sarapan" }],
     pemasukan: masuk.sort((a, b) => a.tanggal.localeCompare(b.tanggal)),
     rutin,
+    tabungan,
     pengaturan: { ...PENGATURAN_AWAL, bulanAktif: ymAkhir, anggaranKategori: { Makan: 220000, Transportasi: 90000, Makanan: 180000, "Pulsa & Internet": 75000 } },
   };
 }

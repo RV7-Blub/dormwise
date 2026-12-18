@@ -154,6 +154,7 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
           <span className="dw-muted text-[13.5px]">
             {t("{barang} barang · {trx} transaksi · {belanja} item belanja", { barang: angka(data.barang.length), trx: angka(data.transaksi.length), belanja: angka(data.belanja.length) })}
             {data.pemasukan.length > 0 && ` · ${t("{n} pemasukan", { n: angka(data.pemasukan.length) })}`}
+            {data.tabungan.length > 0 && ` · ${t("{n} target tabungan", { n: angka(data.tabungan.length) })}`}
           </span>
         </div>
         <section aria-labelledby="dw-set-ekspor" className="grid gap-2.5 border-t border-[var(--dw-line)] pt-4">
@@ -177,7 +178,7 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
             <button type="button" className="dw-btn" onClick={() => setContoh(true)}>
               <RotateCcw size={16} aria-hidden="true" />{t("Muat data contoh")}
             </button>
-            <ConfirmButton className="dw-btn" confirmLabel={t("Hapus permanen? Klik lagi")} onConfirm={() => { aksi.hapusSemua(); toast(t("Semua barang, transaksi, pemasukan, tagihan rutin, dan daftar belanja dihapus")); }}>
+            <ConfirmButton className="dw-btn" confirmLabel={t("Hapus permanen? Klik lagi")} onConfirm={() => { aksi.hapusSemua(); toast(t("Semua data (barang, transaksi, pemasukan, tagihan, tabungan, belanja) dihapus")); }}>
               <Trash2 size={16} aria-hidden="true" />{t("Hapus semua data")}
             </ConfirmButton>
             <ConfirmButton className="dw-btn" confirmLabel={t("Hapus data & kembali? Klik lagi")} onConfirm={aksi.keGerbang}>

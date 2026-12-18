@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   Moon,
   Package,
+  PiggyBank,
   Plus,
   Repeat,
   ReceiptText,
@@ -53,6 +54,7 @@ import { IncomeSheet } from "./dormwise/income";
 import { RecurringSheet, tagihanTertua } from "./dormwise/rutin";
 import { CategoryBudgetSheet } from "./dormwise/kategori-anggaran";
 import { kategoriWaspada } from "@/lib/anggaran-kategori";
+import { hitungTarget } from "@/lib/tabungan";
 import { labelKategori, labelTanggal } from "@/lib/dormwise";
 import type { CatatAwal, CatatMasuk, CatatRutin, JenisRiwayat, ToastTone, View } from "./dormwise/types";
 
@@ -165,6 +167,11 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
         ? t("Kategori {kategori} lewat batas {uang}", { kategori: labelKategori(s.kategori), uang: rupiah(-s.sisa) })
         : t("Kategori {kategori} sudah {persen} dari batas", { kategori: labelKategori(s.kategori), persen: persen(s.rasio) }),
       sub: t("{terpakai} dari {batas} · {bulan}", { terpakai: rupiah(s.terpakai), batas: rupiah(s.batas), bulan: labelBulan(ym) }),
+    })),
+    ...data.tabungan.filter((tg) => hitungTarget(tg).status === "lewat").map((tg) => ({
+      id: `tab-${tg.id}`, icon: PiggyBank, to: "ringkasan" as View, tone: "warn" as const,
+      text: t("Tenggat tabungan {nama} sudah lewat", { nama: tg.nama }),
+      sub: t("Masih kurang {uang} · ubah tenggat di Ringkasan", { uang: rupiah(hitungTarget(tg).sisa) }),
     })),
     ...tagihanTertua(data.rutin.filter((r) => r.aktif)).map((x) => ({
       id: `rutin-${x.rutin.id}`, icon: Repeat, to: "ringkasan" as View, tone: "warn" as const,
