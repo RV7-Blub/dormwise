@@ -1,4 +1,4 @@
-// DormWise Desktop: membungkus build web (dist/) jadi aplikasi Windows.
+// DormWise Desktop: membungkus build web (desktop/web/, hasil npm run web) jadi aplikasi Windows.
 // Data tetap disimpan lewat localStorage, tapi lokasinya di folder aplikasi
 // (%APPDATA%\DormWise), bukan di browser, jadi tidak ikut terhapus saat bersih-bersih browser.
 const { app, BrowserWindow, Menu, shell, dialog, ipcMain } = require("electron");
@@ -43,7 +43,7 @@ function buatJendela() {
 
   const urlDev = process.env.DORMWISE_DEV_URL;
   if (urlDev) jendela.loadURL(urlDev);
-  else jendela.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+  else jendela.loadFile(path.join(__dirname, "..", "web", "index.html"));
 
   jendela.once("ready-to-show", () => jendela && jendela.show());
 

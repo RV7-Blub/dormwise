@@ -1,0 +1,48 @@
+{
+  "name": "dormwise-desktop",
+  "productName": "DormWise",
+  "private": true,
+  "version": "0.1.0",
+  "description": "DormWise versi desktop Windows: membungkus build web (folder induk) dengan Electron.",
+  "author": "RV7",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "web": "npm --prefix .. run build -- --outDir desktop/web --emptyOutDir",
+    "start": "npm run web && electron .",
+    "dist": "npm run web && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "id.rv7.dormwise",
+    "productName": "DormWise",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "web/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "package.json",
+      "!**/node_modules/**/*"
+    ],
+    "win": {
+      "target": ["nsis", "portable"],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "DormWise",
+      "artifactName": "DormWise-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "DormWise-Portable-${version}.${ext}"
+    }
+  }
+}

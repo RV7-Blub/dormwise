@@ -65,20 +65,26 @@ Setiap push ke `main` otomatis dibangun dan diterbitkan ke GitHub Pages lewat `.
 
 ## Versi desktop (Windows)
 
-Kode yang sama dibungkus jadi aplikasi Windows memakai [Electron](https://www.electronjs.org/)
-(`electron/main.cjs`). Semua fitur web ikut, dan bisa dipakai tanpa internet (font ikut dibundel).
+Versi desktop ada di folder terpisah, [`desktop/`](desktop), dengan `package.json` sendiri. Web di folder
+akar tidak memakai Electron sama sekali. Saat dibangun, `desktop/` memanggil build web lalu membungkus hasilnya
+(`desktop/web/`) jadi aplikasi Windows memakai [Electron](https://www.electronjs.org/). Semua fitur web ikut,
+dan bisa dipakai tanpa internet (font ikut dibundel).
 
 ```bash
-npm run app        # build lalu buka jendela DormWise
-npm run app:build  # buat installer di folder release/
+cd desktop
+npm install
+npm start      # build web lalu buka jendela DormWise
+npm run dist   # buat installer di desktop/release/
 ```
 
-Hasil `npm run app:build`:
+(`npm install` di folder akar juga harus sudah dijalankan, karena build web memakai dependensinya.)
+
+Hasil `npm run dist` (folder `desktop/release/`):
 
 | File | Keterangan |
 |---|---|
-| `release/DormWise-Setup-<versi>.exe` | Installer: pilih folder, buat shortcut desktop & Start Menu, ada uninstaller |
-| `release/DormWise-Portable-<versi>.exe` | Tanpa install, langsung jalan (misalnya dari flashdisk) |
+| `DormWise-Setup-<versi>.exe` | Installer: pilih folder, buat shortcut desktop & Start Menu, ada uninstaller |
+| `DormWise-Portable-<versi>.exe` | Tanpa install, langsung jalan (misalnya dari flashdisk) |
 
 Bedanya dengan versi web:
 
@@ -88,7 +94,8 @@ Bedanya dengan versi web:
   `Dokumen\DormWise\Cadangan\dormwise-cadangan-<tanggal>.json` saat aplikasi ditutup dan tiap 10 menit kalau ada
   perubahan. Satu file per hari, disimpan 7 hari terakhir. Ada juga tombol *Cadangkan sekarang* dan *Buka folder*.
   Formatnya sama dengan *Cadangan lengkap (.json)*, jadi dipulihkan lewat **Impor file** di Ringkasan.
-  Kode: `electron/cadangan.cjs`, `electron/preload.cjs`, `src/components/ui/dormwise/cadangan-desktop.tsx`.
+  Kode: `desktop/electron/cadangan.cjs`, `desktop/electron/preload.cjs`, `src/components/ui/dormwise/cadangan-desktop.tsx`
+  (bagian ini hanya tampil kalau `window.dormwiseDesktop` ada, yaitu di aplikasi desktop).
 - Ekspor membuka dialog *Simpan sebagai* (mulai dari folder Dokumen).
 - Bahasa awal selalu Indonesia (bisa diganti di Pengaturan).
 - Cuma satu jendela; membuka DormWise lagi memunculkan jendela yang sudah ada.
@@ -148,4 +155,9 @@ src/
 └── components/ui/
     ├── dormwise-dashboard.tsx       ← kerangka aplikasi (navigasi, dok, notifikasi)
     └── dormwise/                    ← halaman-halaman dan komponen kecil
+desktop/                             ← versi desktop Windows (Electron), package.json sendiri
+├── electron/main.cjs                ← jendela aplikasi, menu, dialog simpan
+├── electron/cadangan.cjs            ← cadangan otomatis ke Dokumen\DormWise\Cadangan
+├── electron/preload.cjs             ← jembatan fitur desktop ke halaman web
+└── build/icon.png                   ← ikon aplikasi
 ```

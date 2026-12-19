@@ -3,4 +3,6 @@ dist
 *.local
 .vite
 .claude/
-release
+desktop/web
+desktop/release
+/release
