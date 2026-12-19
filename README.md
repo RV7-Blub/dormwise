@@ -63,6 +63,33 @@ Butuh Node.js 20 atau lebih baru.
 
 Setiap push ke `main` otomatis dibangun dan diterbitkan ke GitHub Pages lewat `.github/workflows/deploy.yml`.
 
+## Versi desktop (Windows)
+
+Kode yang sama dibungkus jadi aplikasi Windows memakai [Electron](https://www.electronjs.org/)
+(`electron/main.cjs`). Semua fitur web ikut, dan bisa dipakai tanpa internet (font ikut dibundel).
+
+```bash
+npm run app        # build lalu buka jendela DormWise
+npm run app:build  # buat installer di folder release/
+```
+
+Hasil `npm run app:build`:
+
+| File | Keterangan |
+|---|---|
+| `release/DormWise-Setup-<versi>.exe` | Installer: pilih folder, buat shortcut desktop & Start Menu, ada uninstaller |
+| `release/DormWise-Portable-<versi>.exe` | Tanpa install, langsung jalan (misalnya dari flashdisk) |
+
+Bedanya dengan versi web:
+
+- Data disimpan di `%APPDATA%\DormWise`, bukan di browser, jadi tidak ikut hilang saat membersihkan data browser.
+  Data web dan desktop terpisah; pindahkan lewat **Ekspor → Cadangan lengkap (.json)** lalu **Impor file**.
+- Ekspor membuka dialog *Simpan sebagai* (mulai dari folder Dokumen).
+- Bahasa awal selalu Indonesia (bisa diganti di Pengaturan).
+- Cuma satu jendela; membuka DormWise lagi memunculkan jendela yang sudah ada.
+- Installer belum ditandatangani (code signing), jadi Windows SmartScreen bisa menampilkan
+  "Windows protected your PC": klik **More info → Run anyway**.
+
 ## Halaman
 
 | Halaman | Isi | Menu di versi C |
