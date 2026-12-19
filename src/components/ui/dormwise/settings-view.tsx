@@ -23,6 +23,8 @@ import { BAHASA_OPSI, aturBahasa, t, useBahasa, type Bahasa } from "@/lib/i18n";
 import type { AksiDormWise } from "@/hooks/use-dormwise";
 import { CALM, Card, ConfirmButton, Field, INPUT, PalettePicker, Row, Segmented } from "./primitives";
 import { SampleSheet } from "./sample-sheet";
+import { CadanganDesktop } from "./cadangan-desktop";
+import { diDesktop } from "@/lib/desktop";
 import type { ToastFn } from "./types";
 
 /** Menu 1 (anggaran & bulan aktif), tampilan, dan menu 9 (simpan / ekspor data). Impor ada di Ringkasan. */
@@ -133,7 +135,7 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
         </div>
       </Card>
 
-      <Card i={2} title={t("Data")} sub={t("Tersimpan otomatis di browser ini, tidak dikirim ke mana pun.")} className="xl:col-span-2">
+      <Card i={2} title={t("Data")} sub={diDesktop ? t("Tersimpan otomatis di laptop ini, tidak dikirim ke mana pun.") : t("Tersimpan otomatis di browser ini, tidak dikirim ke mana pun.")} className="xl:col-span-2">
         {gagalSimpan && (
           <p className="dw-banner" data-s="lewat"><TriangleAlert size={16} className="mt-0.5 flex-none" aria-hidden="true" />{t("Browser menolak menyimpan data (mode privat atau penyimpanan penuh). Ekspor cadangan supaya data tidak hilang.")}</p>
         )}
@@ -157,6 +159,7 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
             {data.tabungan.length > 0 && ` · ${t("{n} target tabungan", { n: angka(data.tabungan.length) })}`}
           </span>
         </div>
+        <CadanganDesktop toast={toast} />
         <section aria-labelledby="dw-set-ekspor" className="grid gap-2.5 border-t border-[var(--dw-line)] pt-4">
           <h3 id="dw-set-ekspor" className="text-[14px] font-semibold">{t("Ekspor")}</h3>
           <div className="grid gap-2 sm:grid-cols-2">

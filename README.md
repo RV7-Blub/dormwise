@@ -84,6 +84,11 @@ Bedanya dengan versi web:
 
 - Data disimpan di `%APPDATA%\DormWise`, bukan di browser, jadi tidak ikut hilang saat membersihkan data browser.
   Data web dan desktop terpisah; pindahkan lewat **Ekspor → Cadangan lengkap (.json)** lalu **Impor file**.
+- **Cadangan otomatis** (nyala dari awal, bisa dimatikan di **Pengaturan → Data**): data disalin ke
+  `Dokumen\DormWise\Cadangan\dormwise-cadangan-<tanggal>.json` saat aplikasi ditutup dan tiap 10 menit kalau ada
+  perubahan. Satu file per hari, disimpan 7 hari terakhir. Ada juga tombol *Cadangkan sekarang* dan *Buka folder*.
+  Formatnya sama dengan *Cadangan lengkap (.json)*, jadi dipulihkan lewat **Impor file** di Ringkasan.
+  Kode: `electron/cadangan.cjs`, `electron/preload.cjs`, `src/components/ui/dormwise/cadangan-desktop.tsx`.
 - Ekspor membuka dialog *Simpan sebagai* (mulai dari folder Dokumen).
 - Bahasa awal selalu Indonesia (bisa diganti di Pengaturan).
 - Cuma satu jendela; membuka DormWise lagi memunculkan jendela yang sudah ada.

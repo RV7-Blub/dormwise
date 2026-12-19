@@ -1,8 +1,13 @@
 // DormWise Desktop: membungkus build web (dist/) jadi aplikasi Windows.
 // Data tetap disimpan lewat localStorage, tapi lokasinya di folder aplikasi
 // (%APPDATA%\DormWise), bukan di browser, jadi tidak ikut terhapus saat bersih-bersih browser.
-const { app, BrowserWindow, Menu, shell, dialog } = require("electron");
+const { app, BrowserWindow, Menu, shell, dialog, ipcMain } = require("electron");
+const fs = require("node:fs");
 const path = require("node:path");
+const cadangan = require("./cadangan.cjs");
+
+/** Cadangan otomatis dicek tiap 10 menit (file hanya ditulis kalau datanya berubah). */
+const JEDA_CADANGAN = 10 * 60 * 1000;
 
 // Satu jendela saja: membuka DormWise lagi cukup memunculkan jendela yang sudah ada.
 if (!app.requestSingleInstanceLock()) {
@@ -32,6 +37,7 @@ function buatJendela() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
+      preload: path.join(__dirname, "preload.cjs"),
     },
   });
 
@@ -64,6 +70,17 @@ function buatJendela() {
     else item.cancel();
   });
 
+  // Sebelum jendela ditutup: cadangkan dulu (paling lama 4 detik, supaya tidak menggantung).
+  let sudahDicadangkan = false;
+  jendela.on("close", (e) => {
+    if (sudahDicadangkan) return;
+    e.preventDefault();
+    sudahDicadangkan = true;
+    const w = jendela;
+    Promise.race([cadangan.cadangkan(w), new Promise((r) => setTimeout(r, 4000))])
+      .finally(() => { if (w && !w.isDestroyed()) w.destroy(); });
+  });
+
   jendela.on("closed", () => { jendela = null; });
 }
 
@@ -71,6 +88,18 @@ app.on("second-instance", () => {
   if (!jendela) return;
   if (jendela.isMinimized()) jendela.restore();
   jendela.focus();
+});
+
+ipcMain.handle("cadangan:info", () => cadangan.info());
+ipcMain.handle("cadangan:atur", async (_e, nyala) => {
+  cadangan.tulisSetelan({ ...cadangan.bacaSetelan(), cadanganOtomatis: !!nyala });
+  if (nyala) await cadangan.cadangkan(jendela);
+  return cadangan.info();
+});
+ipcMain.handle("cadangan:sekarang", async () => ({ hasil: await cadangan.cadangkan(jendela, { paksa: true }), info: cadangan.info() }));
+ipcMain.handle("cadangan:buka-folder", async () => {
+  fs.mkdirSync(cadangan.folderCadangan(), { recursive: true });
+  return (await shell.openPath(cadangan.folderCadangan())) === "";
 });
 
 app.whenReady().then(() => {
@@ -92,6 +121,7 @@ app.whenReady().then(() => {
     ]),
   );
   buatJendela();
+  setInterval(() => { cadangan.cadangkan(jendela); }, JEDA_CADANGAN);
 });
 
 app.on("window-all-closed", () => app.quit());

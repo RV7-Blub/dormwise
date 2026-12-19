@@ -12,6 +12,7 @@ import {
 } from "@/lib/dormwise";
 import { BAHASA_OPSI, aturBahasa, t, useBahasa } from "@/lib/i18n";
 import { bacaTeksFile, fileExcel, TERIMA_FILE_KATALOG } from "@/lib/xlsx";
+import { diDesktop } from "@/lib/desktop";
 import { CALM, ELASTIC, Segmented } from "./primitives";
 
 /**
@@ -182,7 +183,7 @@ export function GateView({ pengaturan, rusak, onMulai }: {
           </motion.p>
         )}
 
-        <p className="dw-faint text-center text-[12px]">{t("Data tersimpan di browser ini saja. Bisa diubah lagi di Pengaturan.")}</p>
+        <p className="dw-faint text-center text-[12px]">{diDesktop ? t("Data tersimpan di laptop ini saja. Bisa diubah lagi di Pengaturan.") : t("Data tersimpan di browser ini saja. Bisa diubah lagi di Pengaturan.")}</p>
       </motion.div>
     </motion.div>
   );
