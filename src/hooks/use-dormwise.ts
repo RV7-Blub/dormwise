@@ -9,6 +9,7 @@ import {
   urutKode,
   validasiCadangan,
   type Barang,
+  type BayarUtang,
   type DataDormWise,
   type Pemasukan,
   type Pengaturan,
@@ -16,7 +17,9 @@ import {
   type Setoran,
   type TargetTabungan,
   type Transaksi,
+  type Utang,
 } from "@/lib/dormwise";
+import { bagiRata, hitungUtang } from "@/lib/utang";
 import { t } from "@/lib/i18n";
 
 /** Menu 9 versi web: data disimpan otomatis di localStorage browser. */
@@ -38,7 +41,8 @@ function uraikan(raw: string): { data: DataDormWise | null; utuh: boolean } {
     const utuh = !!data && (["barang", "transaksi", "belanja"] as const).every((k) => data[k].length === asli[k].length)
       && data.pemasukan.length === (Array.isArray(asli.pemasukan) ? asli.pemasukan.length : 0)
       && data.rutin.length === (Array.isArray(asli.rutin) ? asli.rutin.length : 0)
-      && data.tabungan.length === (Array.isArray(asli.tabungan) ? asli.tabungan.length : 0);
+      && data.tabungan.length === (Array.isArray(asli.tabungan) ? asli.tabungan.length : 0)
+      && data.utang.length === (Array.isArray(asli.utang) ? asli.utang.length : 0);
     return { data, utuh };
   } catch {
     return { data: null, utuh: false };
@@ -69,6 +73,12 @@ export type InputSetoran = Omit<Setoran, "id">;
 /** Tanpa id = rutin baru. */
 export type InputRutin = Omit<Rutin, "id" | "terakhir"> & { id?: string };
 
+/** Tanpa id = catatan baru. */
+export type InputUtang = Omit<Utang, "id" | "bayar"> & { id?: string };
+export type InputBayar = Omit<BayarUtang, "id">;
+/** total dibayar aku dulu, dibagi rata ke aku + semua teman. */
+export interface InputPatungan { nama: string; total: number; kategori: string; tanggal: string; tenggat: string; teman: string[] }
+
 export type InputUbah = Pick<Transaksi, "nama" | "kategori" | "jumlah" | "hargaSatuan" | "total" | "tanggal" | "keterangan">;
 
 /** Sisipkan lagi item yang hilang antara sebelum → sesudah ke daftar kini, di dekat tetangga lamanya. Perubahan lain di kini tidak disentuh. */
@@ -95,8 +105,12 @@ function pulihkan(kini: DataDormWise, sebelum: DataDormWise, sesudah: DataDormWi
     const a = sebelum.tabungan.find((x) => x.id === tg.id), b = sesudah.tabungan.find((x) => x.id === tg.id);
     return a && b && a.setoran !== b.setoran ? { ...tg, setoran: sisipkan(tg.setoran, a.setoran, b.setoran, id) } : tg;
   });
+  const utang = sisipkan(kini.utang, sebelum.utang, sesudah.utang, id).map((u) => {
+    const a = sebelum.utang.find((x) => x.id === u.id), b = sesudah.utang.find((x) => x.id === u.id);
+    return a && b && a.bayar !== b.bayar ? { ...u, bayar: sisipkan(u.bayar, a.bayar, b.bayar, id) } : u;
+  });
   return {
-    ...kini, barang, tabungan,
+    ...kini, barang, tabungan, utang,
     transaksi: sisipkan(kini.transaksi, sebelum.transaksi, sesudah.transaksi, id),
     pemasukan: sisipkan(kini.pemasukan, sebelum.pemasukan, sesudah.pemasukan, id),
     rutin: sisipkan(kini.rutin, sebelum.rutin, sesudah.rutin, id),
@@ -315,6 +329,49 @@ export function useDormWise() {
     tabungan: d.tabungan.map((tg) => (tg.id === id ? { ...tg, setoran: tg.setoran.filter((x) => x.id !== idSetoran) } : tg)),
   })), [hapus]);
 
+  /* Utang & patungan (fitur web) */
+  /** kategoriKeluar diisi = teman membayari sesuatu, jadi sekalian dicatat sebagai pengeluaran. */
+  const simpanUtang = useCallback((x: InputUtang, kategoriKeluar?: string) => setData((d) => {
+    const bersih = { arah: x.arah, nama: x.nama.trim(), jumlah: x.jumlah, tanggal: x.tanggal, tenggat: x.tenggat, keterangan: x.keterangan.trim() };
+    if (x.id) return { ...d, utang: d.utang.map((u) => (u.id === x.id ? { ...u, ...bersih } : u)) };
+    const dibayari = t("Dibayari {nama}", { nama: bersih.nama });
+    const transaksi = kategoriKeluar ? [...d.transaksi, {
+      id: idBaru(), tanggal: x.tanggal, kode: "", nama: bersih.keterangan || dibayari, kategori: kategoriKeluar,
+      jumlah: 1, hargaSatuan: x.jumlah, total: x.jumlah, keterangan: bersih.keterangan ? dibayari : "",
+    }] : d.transaksi;
+    return { ...d, transaksi, utang: [...d.utang, { ...bersih, id: idBaru(), bayar: [] }] };
+  }), []);
+  /** Bagianku jadi pengeluaran, bagian tiap teman jadi piutang. */
+  const catatPatungan = useCallback((x: InputPatungan) => setData((d) => {
+    const nama = x.nama.trim(), orang = x.teman.length + 1;
+    const bagian = bagiRata(x.total, orang);
+    return {
+      ...d,
+      transaksi: [...d.transaksi, {
+        id: idBaru(), tanggal: x.tanggal, kode: "", nama, kategori: x.kategori, jumlah: 1, hargaSatuan: bagian.aku, total: bagian.aku,
+        keterangan: t("Patungan {n} orang", { n: orang }),
+      }],
+      utang: [...d.utang, ...x.teman.map((n) => ({
+        id: idBaru(), arah: "piutang" as const, nama: n.trim(), jumlah: bagian.teman, tanggal: x.tanggal, tenggat: x.tenggat,
+        keterangan: t("Patungan {nama}", { nama }), bayar: [],
+      }))],
+    };
+  }), []);
+  const hapusUtang = useCallback((id: string) => hapus((d) => ({ ...d, utang: d.utang.filter((u) => u.id !== id) })), [hapus]);
+  /** Bayar atau cicil. Tidak pernah melebihi sisanya, walau tombolnya tertekan dua kali. */
+  const bayarUtang = useCallback((id: string, x: InputBayar) => setData((d) => ({
+    ...d,
+    utang: d.utang.map((u) => {
+      if (u.id !== id) return u;
+      const jumlah = Math.min(x.jumlah, hitungUtang(u).sisa);
+      return jumlah > 0 ? { ...u, bayar: [...u.bayar, { ...x, jumlah, id: idBaru(), catatan: x.catatan.trim() }] } : u;
+    }),
+  })), []);
+  const hapusBayar = useCallback((id: string, idBayar: string) => hapus((d) => ({
+    ...d,
+    utang: d.utang.map((u) => (u.id === id ? { ...u, bayar: u.bayar.filter((x) => x.id !== idBayar) } : u)),
+  })), [hapus]);
+
   /* Menu 10: daftar belanja */
   const tambahBelanja = useCallback((kode: string, jumlah: number, catatan = "") => setData((d) => {
     const ada = d.belanja.find((i) => i.kode === kode);
@@ -364,13 +421,13 @@ export function useDormWise() {
     const c = buatDataContoh();
     return { ...c, pengaturan: { ...c.pengaturan, tema: d.pengaturan.tema, palet: d.pengaturan.palet, nama: d.pengaturan.nama } };
   }), []);
-  const hapusSemua = useCallback(() => hapus((d) => ({ versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], rutin: [], tabungan: [], pengaturan: d.pengaturan })), [hapus]);
+  const hapusSemua = useCallback(() => hapus((d) => ({ versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], rutin: [], tabungan: [], utang: [], pengaturan: d.pengaturan })), [hapus]);
 
   const aksi = useMemo(() => ({
     aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, ubahTransaksi, hapusTransaksi,
-    catatPemasukan, ubahPemasukan, hapusPemasukan, simpanRutin, hapusRutin, selesaikanRutin, simpanTarget, hapusTarget, setorTabungan, hapusSetoran, tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak,
+    catatPemasukan, ubahPemasukan, hapusPemasukan, simpanRutin, hapusRutin, selesaikanRutin, simpanTarget, hapusTarget, setorTabungan, hapusSetoran, simpanUtang, catatPatungan, hapusUtang, bayarUtang, hapusBayar, tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak,
   }), [aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, ubahTransaksi, hapusTransaksi,
-    catatPemasukan, ubahPemasukan, hapusPemasukan, simpanRutin, hapusRutin, selesaikanRutin, simpanTarget, hapusTarget, setorTabungan, hapusSetoran, tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak]);
+    catatPemasukan, ubahPemasukan, hapusPemasukan, simpanRutin, hapusRutin, selesaikanRutin, simpanTarget, hapusTarget, setorTabungan, hapusSetoran, simpanUtang, catatPatungan, hapusUtang, bayarUtang, hapusBayar, tambahBelanja, ubahBelanja, hapusBelanja, kosongkanBelanja, muatKatalog, gantiSemua, muatContoh, hapusSemua, mulai, keGerbang, buangRusak]);
 
   return { data, gagalSimpan, rusak, siap, aksi: { ...aksi, tambahOtomatis } };
 }

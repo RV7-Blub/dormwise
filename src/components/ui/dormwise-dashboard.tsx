@@ -8,6 +8,7 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/
 import {
   Bell,
   Check,
+  HandCoins,
   House,
   LayoutGrid,
   Moon,
@@ -55,6 +56,7 @@ import { RecurringSheet, tagihanTertua } from "./dormwise/rutin";
 import { CategoryBudgetSheet } from "./dormwise/kategori-anggaran";
 import { kategoriWaspada } from "@/lib/anggaran-kategori";
 import { hitungTarget } from "@/lib/tabungan";
+import { hitungUtang, utangJatuhTempo } from "@/lib/utang";
 import { labelKategori, labelTanggal } from "@/lib/dormwise";
 import type { CatatAwal, CatatMasuk, CatatRutin, JenisRiwayat, ToastTone, View } from "./dormwise/types";
 
@@ -172,6 +174,11 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
       id: `tab-${tg.id}`, icon: PiggyBank, to: "ringkasan" as View, tone: "warn" as const,
       text: t("Tenggat tabungan {nama} sudah lewat", { nama: tg.nama }),
       sub: t("Masih kurang {uang} · ubah tenggat di Ringkasan", { uang: rupiah(hitungTarget(tg).sisa) }),
+    })),
+    ...utangJatuhTempo(data.utang).map((u) => ({
+      id: `utang-${u.id}`, icon: HandCoins, to: "ringkasan" as View, tone: "warn" as const,
+      text: u.arah === "utang" ? t("Waktunya bayar utang ke {nama}", { nama: u.nama }) : t("Waktunya menagih {nama}", { nama: u.nama }),
+      sub: t("Sisa {uang} · tenggat {tanggal}", { uang: rupiah(hitungUtang(u).sisa), tanggal: labelTanggal(u.tenggat, false) }),
     })),
     ...tagihanTertua(data.rutin.filter((r) => r.aktif)).map((x) => ({
       id: `rutin-${x.rutin.id}`, icon: Repeat, to: "ringkasan" as View, tone: "warn" as const,

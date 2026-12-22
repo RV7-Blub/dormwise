@@ -18,6 +18,7 @@ mengatasi masalah-masalah ini:
 | Lupa bayar kos, wifi, atau iuran | **Tagihan rutin** bulanan/mingguan: diingatkan saat jatuh tempo (di Ringkasan dan lonceng), tinggal tekan *Sudah bayar* (otomatis tercatat sebagai pengeluaran) atau *Lewati*, plus sisa tagihan sampai akhir bulan |
 | Satu kategori (misalnya jajan) diam-diam menghabiskan anggaran | **Anggaran per kategori**: batas bulanan tiap kategori dengan saran dari rata-rata 3 bulan, bar terpakai vs batas, perkiraan akhir bulan, dan peringatan di 90% / lewat batas |
 | Susah menabung untuk barang impian | **Target tabungan** dengan tenggat: hitungan perlu per bulan/minggu/hari, laju setoran, perkiraan tanggal tercapai, dan cek realistis dibanding rata-rata sisa uang 3 bulan terakhir |
+| Lupa siapa yang belum bayar patungan | **Utang & patungan**: catat utang-piutang dengan tenggat, bagi rata patungan, cicil atau tandai **Lunas**, dan lonceng saat tenggat tiba |
 | Tidak tahu uang paling banyak habis untuk apa | Grafik per bulan, kalender harian, dan donat per kategori di halaman Ringkasan |
 | Kehabisan mi, sabun, atau galon di saat tidak terduga | Stok barang dengan batas minimum, status Menipis/Habis, dan saran jumlah beli |
 | Belanja berlebihan atau lupa barang yang perlu dibeli | Daftar belanja yang terisi otomatis dari stok menipis, lengkap dengan perkiraan biaya dibanding sisa anggaran |
@@ -39,6 +40,7 @@ mengatasi masalah-masalah ini:
    Salah ketik? Buka transaksinya di **Pengeluaran**, lalu tekan **Ubah**.
    Dapat kiriman atau gaji? Tekan **Catat pemasukan** di kartu **Arus kas** (Ringkasan).
    Lagi menabung? Buat **Target baru** di kartu **Target tabungan**, lalu tekan **Setor** tiap menyisihkan uang.
+   Bayar galon bareng teman? Tekan **Patungan** di kartu **Utang & patungan**; bagianmu masuk pengeluaran, bagian teman jadi piutang.
    Punya tagihan tetap (kos, wifi, iuran)? Tambahkan di kartu **Tagihan rutin**; saat jatuh tempo tinggal tekan **Sudah bayar**.
 5. **Saat memakai barang**: di **Stok**, tekan **Pakai 1** supaya stoknya berkurang. Barang yang menipis
    akan diberi tanda.
@@ -106,7 +108,7 @@ Bedanya dengan versi web:
 
 | Halaman | Isi | Menu di versi C |
 |---------|-----|-----------------|
-| Ringkasan | Angka utama, **arus kas** (pemasukan, pengeluaran, sisa uang), **tagihan rutin** (jatuh tempo + sisa bulan ini), **target tabungan** (progres, kalkulasi, setor/ambil), **anggaran per kategori** (terpakai vs batas, perkiraan akhir bulan), gauge pemakaian anggaran, grafik per bulan, kalender harian, donat kategori, barang terfavorit, statistik, **impor file** (cadangan `.json` atau katalog `.xlsx`/`.tsv`) | 6, 7, 8 |
+| Ringkasan | Angka utama, **arus kas** (pemasukan, pengeluaran, sisa uang), **tagihan rutin** (jatuh tempo + sisa bulan ini), **target tabungan** (progres, kalkulasi, setor/ambil), **utang & patungan** (total harus dibayar dan belum kembali, cicil, lunas), **anggaran per kategori** (terpakai vs batas, perkiraan akhir bulan), gauge pemakaian anggaran, grafik per bulan, kalender harian, donat kategori, barang terfavorit, statistik, **impor file** (cadangan `.json` atau katalog `.xlsx`/`.tsv`) | 6, 7, 8 |
 | Pengeluaran | Riwayat per bulan atau semua bulan, filter kategori, pencarian, ubah dan hapus transaksi. Tab **Pemasukan** untuk melihat, mengubah, dan menghapus pemasukan. Tab **Rutin** untuk mengelola tagihan rutin | 3, 5 |
 | Stok | Tambah, ubah, hapus, cari (biner per kode, linear per kata kunci), urutkan, catat pemakaian | 2, 4 |
 | Belanja | Daftar belanja dengan perkiraan biaya vs sisa anggaran, isi otomatis dari stok menipis, beli dari daftar | 10 |
@@ -135,7 +137,7 @@ Cara kerjanya (`src/lib/i18n.ts`):
 
 ## Penyimpanan data
 
-Pemasukan disimpan di `pemasukan` dan tagihan rutin di `rutin` dalam file cadangan. Cadangan lama yang belum punya bagian ini tetap bisa dimuat (dianggap kosong). Target tabungan disimpan di `tabungan` (tiap target punya riwayat `setoran`; jumlah negatif = diambil) dan kalkulasinya ada di `src/lib/tabungan.ts`. Uang yang ditabung bulan ini mengurangi *Sisa uang* di Arus kas. Batas per kategori disimpan di `pengaturan.anggaranKategori` dan statistiknya dihitung di `src/lib/anggaran-kategori.ts`. Jadwal tagihan rutin dihitung di `src/lib/rutin.ts`: setiap jadwal yang dicatat atau dilewati memajukan `terakhir`, jadi tidak ditagih dua kali.
+Pemasukan disimpan di `pemasukan` dan tagihan rutin di `rutin` dalam file cadangan. Cadangan lama yang belum punya bagian ini tetap bisa dimuat (dianggap kosong). Target tabungan disimpan di `tabungan` (tiap target punya riwayat `setoran`; jumlah negatif = diambil) dan kalkulasinya ada di `src/lib/tabungan.ts`. Uang yang ditabung bulan ini mengurangi *Sisa uang* di Arus kas. Utang-piutang disimpan di `utang` (tiap catatan punya riwayat `bayar`) dan rumusnya ada di `src/lib/utang.ts`. Memberi pinjaman atau talangan mengurangi *Sisa uang* sampai teman membayar; meminjam menambahnya sampai dikembalikan. Pembayaran utang bukan pengeluaran. Batas per kategori disimpan di `pengaturan.anggaranKategori` dan statistiknya dihitung di `src/lib/anggaran-kategori.ts`. Jadwal tagihan rutin dihitung di `src/lib/rutin.ts`: setiap jadwal yang dicatat atau dilewati memajukan `terakhir`, jadi tidak ditagih dua kali.
 
 Data disimpan otomatis di `localStorage` browser dan tidak dikirim ke server mana pun. Gunakan **Pengaturan → Ekspor → Cadangan lengkap** untuk menyimpan file `.json`, dan **Ringkasan → Impor file** untuk memuatnya lagi.
 

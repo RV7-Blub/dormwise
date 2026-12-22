@@ -38,6 +38,7 @@ import { CALM, Count, Delta, EXPO, IN_OUT, InfoDot, Land, MonthNav, Segmented, T
 import { RecurringCard } from "./rutin";
 import { CategoryBudgetCard } from "./kategori-anggaran";
 import { SavingsCard } from "./tabungan";
+import { DebtCard } from "./utang";
 import type { AksiDormWise } from "@/hooks/use-dormwise";
 import type { ToastFn, View } from "./types";
 
@@ -557,7 +558,7 @@ function StatsCard({ list, ym }: { list: Transaksi[]; ym: string }) {
 
 /* ── arus kas: pemasukan − pengeluaran ──────────────────────────────────── */
 function CashflowCard({ data, ym, onCatatMasuk, onRiwayatMasuk }: { data: DataDormWise; ym: string; onCatatMasuk: () => void; onRiwayatMasuk: () => void }) {
-  const { masuk, keluar, ditabung, saldo } = arusKas(data, ym);
+  const { masuk, keluar, ditabung, utang, saldo } = arusKas(data, ym);
   const rasio = masuk > 0 ? keluar / masuk : 0;
   /* belum ada pemasukan: sisa uang belum bisa dihitung, jadi jangan tampil minus */
   const angkaKas: { label: string; value: number; tone: string; format: (n: number) => string }[] = [
@@ -591,10 +592,12 @@ function CashflowCard({ data, ym, onCatatMasuk, onRiwayatMasuk }: { data: DataDo
       <p className="dw-muted mt-2 text-[12.5px]">
         {masuk <= 0
           ? t("Belum ada pemasukan bulan ini. Catat kiriman atau gaji supaya sisa uangmu kelihatan.")
-          : saldo < 0
-            ? t("Pengeluaran lebih besar {uang} dari pemasukan bulan ini.", { uang: rupiah(-saldo) })
+          : keluar > masuk
+            ? t("Pengeluaran lebih besar {uang} dari pemasukan bulan ini.", { uang: rupiah(keluar - masuk) })
             : t("Terpakai {persen} dari pemasukan bulan ini.", { persen: persen(rasio) })}
         {ditabung !== 0 && <> {t("Sisa uang sudah dikurangi {uang} yang ditabung.", { uang: rupiah(ditabung) })}</>}
+        {utang < 0 && <> {t("Sisa uang sudah dikurangi {uang} dari utang-piutang.", { uang: rupiah(-utang) })}</>}
+        {utang > 0 && <> {t("Sisa uang sudah ditambah {uang} dari utang-piutang.", { uang: rupiah(utang) })}</>}
       </p>
     </>
   );
@@ -670,6 +673,10 @@ export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRi
 
           <Land i={1} className="dw-pane col-span-12 p-5 max-sm:p-4" label={t("Target tabungan")}>
             <SavingsCard data={data} aksi={aksi} toast={toast} />
+          </Land>
+
+          <Land i={1} className="dw-pane col-span-12 p-5 max-sm:p-4" label={t("Utang & patungan")}>
+            <DebtCard data={data} aksi={aksi} toast={toast} />
           </Land>
 
           <Land i={1} className="dw-ocean col-span-12 flex flex-col p-5 max-sm:p-4 @min-[700px]:grid @min-[700px]:grid-cols-2 @min-[700px]:items-center @min-[700px]:gap-x-6 @min-[1100px]:col-span-4 @min-[1100px]:flex" label={t("Pemakaian anggaran")}>

@@ -20,6 +20,7 @@ import {
   type Tema,
 } from "@/lib/dormwise";
 import { BAHASA_OPSI, aturBahasa, t, useBahasa, type Bahasa } from "@/lib/i18n";
+import { keCSVUtang } from "@/lib/utang";
 import type { AksiDormWise } from "@/hooks/use-dormwise";
 import { CALM, Card, ConfirmButton, Field, INPUT, PalettePicker, Row, Segmented } from "./primitives";
 import { SampleSheet } from "./sample-sheet";
@@ -83,6 +84,10 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
     {
       id: "csv-masuk", icon: FileSpreadsheet, judul: t("Semua pemasukan (.csv)"), desc: t("{n} pemasukan sejak awal pencatatan", { n: angka(data.pemasukan.length) }), jumlah: data.pemasukan.length,
       jalan: () => { const f = `dormwise-${t("pemasukan")}.csv`; unduh(f, keCSVPemasukan([...data.pemasukan].sort((a, b) => a.tanggal.localeCompare(b.tanggal))), "text/csv"); toast(t("Diekspor: {file} ({n} pemasukan)", { file: f, n: data.pemasukan.length })); },
+    },
+    {
+      id: "csv-utang", icon: FileSpreadsheet, judul: t("Utang & patungan (.csv)"), desc: t("{n} catatan utang-piutang", { n: angka(data.utang.length) }), jumlah: data.utang.length,
+      jalan: () => { const f = `dormwise-${t("utang")}.csv`; unduh(f, keCSVUtang([...data.utang].sort((a, b) => a.tanggal.localeCompare(b.tanggal))), "text/csv"); toast(t("Diekspor: {file} ({n} catatan)", { file: f, n: data.utang.length })); },
     },
     {
       id: "tsv", icon: FileSpreadsheet, judul: t("Katalog barang (.tsv)"), desc: t("{n} barang, bisa dibuka di Excel", { n: angka(data.barang.length) }), jumlah: data.barang.length,
@@ -157,6 +162,7 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
             {t("{barang} barang · {trx} transaksi · {belanja} item belanja", { barang: angka(data.barang.length), trx: angka(data.transaksi.length), belanja: angka(data.belanja.length) })}
             {data.pemasukan.length > 0 && ` · ${t("{n} pemasukan", { n: angka(data.pemasukan.length) })}`}
             {data.tabungan.length > 0 && ` · ${t("{n} target tabungan", { n: angka(data.tabungan.length) })}`}
+            {data.utang.length > 0 && ` · ${t("{n} catatan utang-piutang", { n: angka(data.utang.length) })}`}
           </span>
         </div>
         <CadanganDesktop toast={toast} />
@@ -181,7 +187,7 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
             <button type="button" className="dw-btn" onClick={() => setContoh(true)}>
               <RotateCcw size={16} aria-hidden="true" />{t("Muat data contoh")}
             </button>
-            <ConfirmButton className="dw-btn" confirmLabel={t("Hapus permanen? Klik lagi")} onConfirm={() => { const batal = aksi.hapusSemua(); toast(t("Semua data (barang, transaksi, pemasukan, tagihan, tabungan, belanja) dihapus"), "ok", batal); }}>
+            <ConfirmButton className="dw-btn" confirmLabel={t("Hapus permanen? Klik lagi")} onConfirm={() => { const batal = aksi.hapusSemua(); toast(t("Semua data (barang, transaksi, pemasukan, tagihan, tabungan, utang, belanja) dihapus"), "ok", batal); }}>
               <Trash2 size={16} aria-hidden="true" />{t("Hapus semua data")}
             </ConfirmButton>
             <ConfirmButton className="dw-btn" confirmLabel={t("Hapus data & kembali? Klik lagi")} onConfirm={aksi.keGerbang}>

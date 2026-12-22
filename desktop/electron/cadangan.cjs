@@ -51,7 +51,7 @@ function info() {
 }
 
 /** Data tanpa isi apa pun (misalnya setelah "Hapus semua data"): tidak perlu menimpa cadangan yang ada. */
-const kosong = (d) => ["barang", "transaksi", "pemasukan", "rutin", "tabungan", "belanja"]
+const kosong = (d) => ["barang", "transaksi", "pemasukan", "rutin", "tabungan", "utang", "belanja"]
   .every((k) => !Array.isArray(d[k]) || d[k].length === 0);
 
 /** Isi terakhir yang ditulis, supaya file tidak ditulis ulang kalau datanya sama. */
