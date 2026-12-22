@@ -36,10 +36,10 @@ export function ExpensesView({ data, jenis, onJenis, onBulan, onCatat, onUbah, o
   onBulan: (ym: string) => void;
   onCatat: () => void;
   onUbah: (x: Transaksi) => void;
-  onHapus: (id: string) => void;
+  onHapus: (id: string) => () => void;
   onCatatMasuk: () => void;
   onUbahMasuk: (m: Pemasukan) => void;
-  onHapusMasuk: (id: string) => void;
+  onHapusMasuk: (id: string) => () => void;
   toast: ToastFn;
 }) {
   const ym = data.pengaturan.bulanAktif;
@@ -73,7 +73,7 @@ export function ExpensesView({ data, jenis, onJenis, onBulan, onCatat, onUbah, o
         { label: t("Pengeluaran tertinggi"), value: tertinggi?.total ?? 0, format: rupiah, meta: tertinggi ? `${tertinggi.nama} · ${labelTanggal(tertinggi.tanggal, false)}` : "—" },
       ]} />}
 
-      <motion.div className="grid gap-3" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}>
+      <motion.div className="grid grid-cols-1 gap-3" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}>
         <div className="flex flex-wrap items-center gap-2.5">
           <Segmented<JenisRiwayat> label={t("Jenis")} items={[{ id: "keluar", label: t("Pengeluaran") }, { id: "masuk", label: t("Pemasukan") }, { id: "rutin", label: t("Rutin") }]} value={jenis} onChange={onJenis}
             counts={{ rutin: tagihanTertua(data.rutin.filter((r) => r.aktif)).length || undefined }} />
@@ -165,7 +165,7 @@ export function ExpensesView({ data, jenis, onJenis, onBulan, onCatat, onUbah, o
         onClose={() => setBukaId(null)}
         title={t("Detail transaksi")}
         footer={buka && <>
-          <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { onHapus(buka.id); setBukaId(null); toast(t("Transaksi {nama} dihapus", { nama: buka.nama })); }}>{t("Hapus transaksi")}</ConfirmButton>
+          <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { const batal = onHapus(buka.id); setBukaId(null); toast(t("Transaksi {nama} dihapus", { nama: buka.nama }), "ok", batal); }}>{t("Hapus transaksi")}</ConfirmButton>
           <button type="button" className="dw-btn dw-btn-ink" onClick={() => { setBukaId(null); onUbah(buka); }}><Pencil size={16} aria-hidden="true" />{t("Ubah")}</button>
         </>}
       >

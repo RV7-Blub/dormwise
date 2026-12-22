@@ -207,7 +207,7 @@ function BarangSheet({ kode, data, aksi, onClose, onCatat, onPakai, onBelanja, t
       onClose={onClose}
       title={asli ? t("Ubah barang") : t("Tambah barang")}
       footer={<>
-        {asli && <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { aksi.hapusBarang(asli.kode); toast(t("{nama} dihapus dari katalog", { nama: asli.nama })); onClose(); }}>{t("Hapus")}</ConfirmButton>}
+        {asli && <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { const batal = aksi.hapusBarang(asli.kode); toast(t("{nama} dihapus dari katalog", { nama: asli.nama }), "ok", batal); onClose(); }}>{t("Hapus")}</ConfirmButton>}
         <button type="button" className="dw-btn dw-btn-ghost" onClick={onClose}>{t("Batal")}</button>
         <button type="button" className="dw-btn dw-btn-ink" onClick={simpan}>{t("Simpan")}</button>
       </>}

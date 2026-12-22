@@ -71,9 +71,50 @@ export type InputRutin = Omit<Rutin, "id" | "terakhir"> & { id?: string };
 
 export type InputUbah = Pick<Transaksi, "nama" | "kategori" | "jumlah" | "hargaSatuan" | "total" | "tanggal" | "keterangan">;
 
+/** Sisipkan lagi item yang hilang antara sebelum → sesudah ke daftar kini, di dekat tetangga lamanya. Perubahan lain di kini tidak disentuh. */
+function sisipkan<T>(kini: T[], sebelum: T[], sesudah: T[], kunci: (x: T) => string): T[] {
+  const tersisa = new Set(sesudah.map(kunci));
+  const ada = new Set(kini.map(kunci));
+  const hasil = [...kini];
+  sebelum.forEach((x, i) => {
+    if (tersisa.has(kunci(x)) || ada.has(kunci(x))) return;
+    let posisi = 0;
+    for (let j = i - 1; j >= 0 && !posisi; j--) posisi = hasil.findIndex((y) => kunci(y) === kunci(sebelum[j])) + 1;
+    hasil.splice(posisi, 0, x);
+    ada.add(kunci(x));
+  });
+  return hasil;
+}
+
+/** Kembalikan hanya yang terhapus, supaya catatan yang dibuat setelah menghapus tidak ikut dibatalkan. */
+function pulihkan(kini: DataDormWise, sebelum: DataDormWise, sesudah: DataDormWise): DataDormWise {
+  const id = (x: { id: string }) => x.id;
+  const kode = (x: { kode: string }) => x.kode;
+  const barang = sisipkan(kini.barang, sebelum.barang, sesudah.barang, kode);
+  const tabungan = sisipkan(kini.tabungan, sebelum.tabungan, sesudah.tabungan, id).map((tg) => {
+    const a = sebelum.tabungan.find((x) => x.id === tg.id), b = sesudah.tabungan.find((x) => x.id === tg.id);
+    return a && b && a.setoran !== b.setoran ? { ...tg, setoran: sisipkan(tg.setoran, a.setoran, b.setoran, id) } : tg;
+  });
+  return {
+    ...kini, barang, tabungan,
+    transaksi: sisipkan(kini.transaksi, sebelum.transaksi, sesudah.transaksi, id),
+    pemasukan: sisipkan(kini.pemasukan, sebelum.pemasukan, sesudah.pemasukan, id),
+    rutin: sisipkan(kini.rutin, sebelum.rutin, sesudah.rutin, id),
+    belanja: sisipkan(kini.belanja, sebelum.belanja, sesudah.belanja, kode).filter((i) => barang.some((b) => b.kode === i.kode)),
+  };
+}
+
 export function useDormWise() {
   const [awal] = useState(muat);
   const [data, setData] = useState<DataDormWise>(() => awal.data ?? dataKosong());
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  /** Semua aksi hapus lewat sini. Mengembalikan fungsi untuk membatalkannya. */
+  const hapus = useCallback((ubah: (d: DataDormWise) => DataDormWise) => {
+    const sebelum = dataRef.current, sesudah = ubah(sebelum);
+    setData(ubah);
+    return () => setData((kini) => pulihkan(kini, sebelum, sesudah));
+  }, []);
   /** false selama gerbang awal tampil; data baru disimpan setelah pengguna memilih. */
   const [siap, setSiap] = useState(awal.data !== null);
   const [gagalSimpan, setGagalSimpan] = useState(false);
@@ -173,11 +214,11 @@ export function useDormWise() {
     return { ...d, barang, belanja, transaksi };
   }), []);
 
-  const hapusBarang = useCallback((kode: string) => setData((d) => ({
+  const hapusBarang = useCallback((kode: string) => hapus((d) => ({
     ...d,
     barang: d.barang.filter((b) => b.kode !== kode),
     belanja: d.belanja.filter((i) => i.kode !== kode),
-  })), []);
+  })), [hapus]);
 
   const pakaiStok = useCallback((kode: string, n: number) => setData((d) => ({
     ...d,
@@ -221,7 +262,7 @@ export function useDormWise() {
     };
   }), []);
 
-  const hapusTransaksi = useCallback((id: string) => setData((d) => ({ ...d, transaksi: d.transaksi.filter((t) => t.id !== id) })), []);
+  const hapusTransaksi = useCallback((id: string) => hapus((d) => ({ ...d, transaksi: d.transaksi.filter((t) => t.id !== id) })), [hapus]);
 
   /* Pemasukan (fitur web): kiriman, beasiswa, gaji paruh waktu */
   const catatPemasukan = useCallback((x: InputPemasukan) => setData((d) => ({
@@ -232,7 +273,7 @@ export function useDormWise() {
     ...d,
     pemasukan: d.pemasukan.map((m) => (m.id === id ? { ...m, ...x, sumber: x.sumber.trim(), keterangan: x.keterangan.trim() } : m)),
   })), []);
-  const hapusPemasukan = useCallback((id: string) => setData((d) => ({ ...d, pemasukan: d.pemasukan.filter((m) => m.id !== id) })), []);
+  const hapusPemasukan = useCallback((id: string) => hapus((d) => ({ ...d, pemasukan: d.pemasukan.filter((m) => m.id !== id) })), [hapus]);
 
   /* Pengeluaran rutin (fitur web) */
   const simpanRutin = useCallback((x: InputRutin) => setData((d) => {
@@ -240,7 +281,7 @@ export function useDormWise() {
     if (!x.id) return { ...d, rutin: [...d.rutin, { ...bersih, id: idBaru(), terakhir: "" }] };
     return { ...d, rutin: d.rutin.map((r) => (r.id === x.id ? { ...r, ...bersih, id: r.id } : r)) };
   }), []);
-  const hapusRutin = useCallback((id: string) => setData((d) => ({ ...d, rutin: d.rutin.filter((r) => r.id !== id) })), []);
+  const hapusRutin = useCallback((id: string) => hapus((d) => ({ ...d, rutin: d.rutin.filter((r) => r.id !== id) })), [hapus]);
   /** Tandai jadwal rutin selesai. catat = true: sekalian dicatat sebagai pengeluaran pada tanggal jadwalnya. */
   const selesaikanRutin = useCallback((item: { id: string; tanggal: string }[], catat: boolean) => setData((d) => {
     const baru: Transaksi[] = [];
@@ -263,16 +304,16 @@ export function useDormWise() {
     const setoran = setoranAwal && setoranAwal.jumlah ? [{ ...setoranAwal, id: idBaru(), catatan: setoranAwal.catatan.trim(), awal: true }] : [];
     return { ...d, tabungan: [...d.tabungan, { ...bersih, id: idBaru(), dibuat: hariIni(), setoran }] };
   }), []);
-  const hapusTarget = useCallback((id: string) => setData((d) => ({ ...d, tabungan: d.tabungan.filter((tg) => tg.id !== id) })), []);
+  const hapusTarget = useCallback((id: string) => hapus((d) => ({ ...d, tabungan: d.tabungan.filter((tg) => tg.id !== id) })), [hapus]);
   /** jumlah positif = setor, negatif = ambil dari tabungan. */
   const setorTabungan = useCallback((id: string, x: InputSetoran) => setData((d) => ({
     ...d,
     tabungan: d.tabungan.map((tg) => (tg.id === id ? { ...tg, setoran: [...tg.setoran, { ...x, id: idBaru(), catatan: x.catatan.trim() }] } : tg)),
   })), []);
-  const hapusSetoran = useCallback((id: string, idSetoran: string) => setData((d) => ({
+  const hapusSetoran = useCallback((id: string, idSetoran: string) => hapus((d) => ({
     ...d,
     tabungan: d.tabungan.map((tg) => (tg.id === id ? { ...tg, setoran: tg.setoran.filter((x) => x.id !== idSetoran) } : tg)),
-  })), []);
+  })), [hapus]);
 
   /* Menu 10: daftar belanja */
   const tambahBelanja = useCallback((kode: string, jumlah: number, catatan = "") => setData((d) => {
@@ -290,8 +331,8 @@ export function useDormWise() {
       : d.belanja.map((i) => (i.kode === kode ? { ...i, jumlah, catatan: catatan ?? i.catatan } : i)),
   })), []);
 
-  const hapusBelanja = useCallback((kode: string) => setData((d) => ({ ...d, belanja: d.belanja.filter((i) => i.kode !== kode) })), []);
-  const kosongkanBelanja = useCallback(() => setData((d) => ({ ...d, belanja: [] })), []);
+  const hapusBelanja = useCallback((kode: string) => hapus((d) => ({ ...d, belanja: d.belanja.filter((i) => i.kode !== kode) })), [hapus]);
+  const kosongkanBelanja = useCallback(() => hapus((d) => ({ ...d, belanja: [] })), [hapus]);
 
   /** Tambah otomatis semua barang yang stoknya ≤ minimum. Mengembalikan jumlah barang baru di daftar. */
   const tambahOtomatis = useCallback(() => {
@@ -323,7 +364,7 @@ export function useDormWise() {
     const c = buatDataContoh();
     return { ...c, pengaturan: { ...c.pengaturan, tema: d.pengaturan.tema, palet: d.pengaturan.palet, nama: d.pengaturan.nama } };
   }), []);
-  const hapusSemua = useCallback(() => setData((d) => ({ versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], rutin: [], tabungan: [], pengaturan: d.pengaturan })), []);
+  const hapusSemua = useCallback(() => hapus((d) => ({ versi: 1, barang: [], transaksi: [], belanja: [], pemasukan: [], rutin: [], tabungan: [], pengaturan: d.pengaturan })), [hapus]);
 
   const aksi = useMemo(() => ({
     aturPengaturan, simpanBarang, hapusBarang, pakaiStok, catatPembelian, catatLain, ubahTransaksi, hapusTransaksi,

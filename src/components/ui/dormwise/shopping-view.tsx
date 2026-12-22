@@ -49,7 +49,7 @@ export function ShoppingView({ data, aksi, onCatat, toast }: { data: DataDormWis
       <motion.div className="flex flex-wrap items-center gap-2" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}>
         <button type="button" className="dw-btn dw-btn-ink" onClick={() => setTambah(true)} disabled={!data.barang.length}><Plus size={16} aria-hidden="true" />{t("Tambah barang")}</button>
         <button type="button" className="dw-btn" onClick={otomatis}><Sparkles size={16} aria-hidden="true" />{t("Isi dari stok menipis")}</button>
-        {rows.length > 0 && <ConfirmButton className="dw-btn dw-btn-ghost sm:ml-auto" confirmLabel={t("Kosongkan semua? Klik lagi")} onConfirm={() => { aksi.kosongkanBelanja(); toast(t("Daftar belanja dikosongkan")); }}>{t("Kosongkan")}</ConfirmButton>}
+        {rows.length > 0 && <ConfirmButton className="dw-btn dw-btn-ghost sm:ml-auto" confirmLabel={t("Kosongkan semua? Klik lagi")} onConfirm={() => { const batal = aksi.kosongkanBelanja(); toast(t("Daftar belanja dikosongkan"), "ok", batal); }}>{t("Kosongkan")}</ConfirmButton>}
       </motion.div>
 
       {rows.length > 0 && adaAnggaran && setelah < 0 && (
@@ -74,11 +74,11 @@ export function ShoppingView({ data, aksi, onCatat, toast }: { data: DataDormWis
                         {r.catatan && <span>· {r.catatan}</span>}
                       </small>
                     </span>
-                    <Stepper value={r.jumlah} min={0} onChange={(n) => { aksi.ubahBelanja(r.kode, n); if (n === 0) toast(t("{nama} dihapus dari daftar", { nama: r.b.nama })); }} label={t("jumlah {nama}", { nama: r.b.nama })} />
+                    <Stepper value={r.jumlah} min={0} onChange={(n) => { if (n > 0) { aksi.ubahBelanja(r.kode, n); return; } const batal = aksi.hapusBelanja(r.kode); toast(t("{nama} dihapus dari daftar", { nama: r.b.nama }), "ok", batal); }} label={t("jumlah {nama}", { nama: r.b.nama })} />
                     <span className="w-[104px] text-right font-semibold max-sm:w-auto">{rupiah(r.jumlah * r.b.harga)}</span>
                     <span className="flex items-center gap-1 max-sm:ml-auto">
                       <button type="button" className="dw-btn dw-btn-sm dw-btn-ink" onClick={() => onCatat({ mode: "beli", kode: r.kode, jumlah: r.jumlah, dariBelanja: true })}><ShoppingCart size={14} aria-hidden="true" />{t("Beli")}</button>
-                      <button type="button" className="dw-icon-btn" aria-label={t("Hapus {nama} dari daftar", { nama: r.b.nama })} onClick={() => { aksi.hapusBelanja(r.kode); toast(t("{nama} dihapus dari daftar", { nama: r.b.nama })); }}><X size={16} aria-hidden="true" /></button>
+                      <button type="button" className="dw-icon-btn" aria-label={t("Hapus {nama} dari daftar", { nama: r.b.nama })} onClick={() => { const batal = aksi.hapusBelanja(r.kode); toast(t("{nama} dihapus dari daftar", { nama: r.b.nama }), "ok", batal); }}><X size={16} aria-hidden="true" /></button>
                     </span>
                   </motion.li>
                 );

@@ -326,6 +326,14 @@ export function hariBerjalan(ym: string) {
   return Number(hariIni().slice(8, 10));
 }
 
+/** Pembanding bulan ym. Bulan yang masih berjalan dibandingkan dengan tanggal 1 s.d. hari yang sama di bulan lalu, bukan sebulan penuh. */
+export function pembandingBulan(trx: Transaksi[], ym: string) {
+  const lalu = geserBulan(ym, -1);
+  const hari = ym === bulanIni() ? Math.min(hariBerjalan(ym), jumlahHari(lalu)) : jumlahHari(lalu);
+  const total = totalDari(trxBulan(trx, lalu).filter((x) => Number(x.tanggal.slice(8, 10)) <= hari));
+  return { ym: lalu, hari, total, rataHari: total / hari };
+}
+
 /* ── file: katalog TSV ──────────────────────────────────────────────────── */
 export interface BarangMasuk { kode: string; nama: string; kategori: string; harga: number; stok?: number; stokMin?: number }
 export interface BarisSalah { baris: number; isi: string; alasan: string }

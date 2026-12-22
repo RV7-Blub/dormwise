@@ -234,7 +234,7 @@ function DetailSheet({ target, onClose, onSetor, onUbah, aksi, toast }: {
   return (
     <Sheet open={!!target} onClose={onClose} wide title={target?.nama ?? ""}
       footer={target && <>
-        <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { aksi.hapusTarget(target.id); toast(t("Target {nama} dihapus", { nama: target.nama })); onClose(); }}>{t("Hapus")}</ConfirmButton>
+        <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { const batal = aksi.hapusTarget(target.id); toast(t("Target {nama} dihapus", { nama: target.nama }), "ok", batal); onClose(); }}>{t("Hapus")}</ConfirmButton>
         <button type="button" className="dw-btn dw-btn-ghost" onClick={onUbah}>{t("Ubah")}</button>
         <button type="button" className="dw-btn" disabled={!h?.terkumpul} onClick={() => onSetor("ambil")}>{t("Ambil")}</button>
         <button type="button" className="dw-btn dw-btn-ink" onClick={() => onSetor("setor")}>{t("Setor")}</button>
@@ -290,7 +290,7 @@ function DetailSheet({ target, onClose, onSetor, onUbah, aksi, toast }: {
                       <b className="block font-semibold" style={{ color: x.jumlah < 0 ? "var(--dw-down)" : "var(--dw-up)" }}>{x.jumlah < 0 ? "−" : "+"}{rupiah(Math.abs(x.jumlah))}</b>
                       <small className="dw-faint block truncate text-xs">{labelTanggal(x.tanggal)}{x.catatan ? ` · ${x.catatan}` : ""}{x.awal ? ` · ${t("tidak mengurangi arus kas")}` : ""}</small>
                     </span>
-                    <ConfirmButton className="dw-btn dw-btn-sm dw-btn-ghost" confirmLabel={t("Hapus? Klik lagi")} onConfirm={() => { aksi.hapusSetoran(target.id, x.id); toast(t("Setoran dihapus")); }}>{t("Hapus")}</ConfirmButton>
+                    <ConfirmButton className="dw-btn dw-btn-sm dw-btn-ghost" confirmLabel={t("Hapus? Klik lagi")} onConfirm={() => { const batal = aksi.hapusSetoran(target.id, x.id); toast(t("Setoran dihapus"), "ok", batal); }}>{t("Hapus")}</ConfirmButton>
                   </li>
                 ))}
               </ul>

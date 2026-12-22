@@ -133,7 +133,7 @@ export function IncomeList({ data, rentang, onCatat, onUbah, onHapus, toast }: {
   rentang: "bulan" | "semua";
   onCatat: () => void;
   onUbah: (m: Pemasukan) => void;
-  onHapus: (id: string) => void;
+  onHapus: (id: string) => () => void;
   toast: ToastFn;
 }) {
   const ym = data.pengaturan.bulanAktif;
@@ -175,7 +175,7 @@ export function IncomeList({ data, rentang, onCatat, onUbah, onHapus, toast }: {
         onClose={() => setBukaId(null)}
         title={t("Detail pemasukan")}
         footer={buka && <>
-          <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { onHapus(buka.id); setBukaId(null); toast(t("Pemasukan {sumber} dihapus", { sumber: labelKategori(buka.sumber) })); }}>{t("Hapus pemasukan")}</ConfirmButton>
+          <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { const batal = onHapus(buka.id); setBukaId(null); toast(t("Pemasukan {sumber} dihapus", { sumber: labelKategori(buka.sumber) }), "ok", batal); }}>{t("Hapus pemasukan")}</ConfirmButton>
           <button type="button" className="dw-btn dw-btn-ink" onClick={() => { setBukaId(null); onUbah(buka); }}><Pencil size={16} aria-hidden="true" />{t("Ubah")}</button>
         </>}
       >

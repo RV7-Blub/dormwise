@@ -181,7 +181,7 @@ export function SettingsView({ data, aksi, gagalSimpan, rusak, onTema, onPalet, 
             <button type="button" className="dw-btn" onClick={() => setContoh(true)}>
               <RotateCcw size={16} aria-hidden="true" />{t("Muat data contoh")}
             </button>
-            <ConfirmButton className="dw-btn" confirmLabel={t("Hapus permanen? Klik lagi")} onConfirm={() => { aksi.hapusSemua(); toast(t("Semua data (barang, transaksi, pemasukan, tagihan, tabungan, belanja) dihapus")); }}>
+            <ConfirmButton className="dw-btn" confirmLabel={t("Hapus permanen? Klik lagi")} onConfirm={() => { const batal = aksi.hapusSemua(); toast(t("Semua data (barang, transaksi, pemasukan, tagihan, tabungan, belanja) dihapus"), "ok", batal); }}>
               <Trash2 size={16} aria-hidden="true" />{t("Hapus semua data")}
             </ConfirmButton>
             <ConfirmButton className="dw-btn" confirmLabel={t("Hapus data & kembali? Klik lagi")} onConfirm={aksi.keGerbang}>

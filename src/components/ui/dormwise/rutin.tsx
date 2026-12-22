@@ -35,7 +35,7 @@ export function RecurringSheet({ awal, data, onClose, onSimpan, onHapus, toast }
   data: DataDormWise;
   onClose: () => void;
   onSimpan: (x: InputRutin) => void;
-  onHapus: (id: string) => void;
+  onHapus: (id: string) => () => void;
   toast: ToastFn;
 }) {
   const [nama, setNama] = useState("");
@@ -91,7 +91,7 @@ export function RecurringSheet({ awal, data, onClose, onSimpan, onHapus, toast }
       onClose={onClose}
       title={edit ? t("Ubah tagihan rutin") : t("Tambah tagihan rutin")}
       footer={<>
-        {asli && <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { onHapus(asli.id); toast(t("Tagihan rutin {nama} dihapus", { nama: asli.nama })); onClose(); }}>{t("Hapus")}</ConfirmButton>}
+        {asli && <ConfirmButton className="dw-btn mr-auto" confirmLabel={t("Yakin hapus? Klik lagi")} onConfirm={() => { const batal = onHapus(asli.id); toast(t("Tagihan rutin {nama} dihapus", { nama: asli.nama }), "ok", batal); onClose(); }}>{t("Hapus")}</ConfirmButton>}
         <button type="button" className="dw-btn dw-btn-ghost" onClick={onClose}>{t("Batal")}</button>
         <button type="button" className="dw-btn dw-btn-ink" onClick={simpan}>{t("Simpan")}</button>
       </>}

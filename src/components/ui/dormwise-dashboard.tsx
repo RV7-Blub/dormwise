@@ -91,12 +91,12 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
   const [impor, setImpor] = useState(false);
   const tutupImpor = useCallback(() => setImpor(false), []);
   const [bell, setBell] = useState(false);
-  const [toasts, setToasts] = useState<{ id: number; text: string; tone: ToastTone }[]>([]);
+  const [toasts, setToasts] = useState<{ id: number; text: string; tone: ToastTone; batal?: () => void }[]>([]);
 
-  const toast = useCallback((text: string, tone: ToastTone = "ok") => {
+  const toast = useCallback((text: string, tone: ToastTone = "ok", batal?: () => void) => {
     const id = Date.now() + Math.random();
-    setToasts((t) => [...t.slice(-2), { id, text, tone }]);
-    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === "warn" ? 4200 : 3000);
+    setToasts((t) => [...t.slice(-2), { id, text, tone, batal }]);
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), batal ? 8000 : tone === "warn" ? 4200 : 3000);
   }, []);
 
   const go = useCallback((v: View) => {
@@ -345,9 +345,9 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
 
         <div className="pointer-events-none fixed inset-x-3 bottom-[92px] z-[90] grid justify-items-center gap-2 lg:bottom-[18px]" role="status" aria-live="polite">
           <AnimatePresence>
-            {toasts.map((t) => (
+            {toasts.map((x) => (
               <motion.div
-                key={t.id}
+                key={x.id}
                 layout
                 className="dw-lg pointer-events-auto flex max-w-[min(440px,calc(100vw-36px))] items-center gap-2.5 rounded-full bg-[var(--dw-pill)] py-2.5 pl-2.5 pr-4 text-[13.5px] font-semibold text-[var(--dw-on-pill)] shadow-[var(--dw-shadow-pop)]"
                 initial={{ opacity: 0, y: 18, scaleX: 0.9, scaleY: 0.96 }}
@@ -355,10 +355,16 @@ export default function DormWiseDashboard({ className = "" }: DormWiseDashboardP
                 exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.2 } }}
                 transition={{ ...ELASTIC, opacity: { duration: 0.25 } }}
               >
-                <span className={`grid h-[26px] w-[26px] flex-none place-items-center rounded-full text-[#14202a] shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)] ${t.tone === "warn" ? "bg-[var(--dw-coral)]" : "bg-[var(--dw-mint)]"}`}>
-                  {t.tone === "warn" ? <TriangleAlert size={14} strokeWidth={2.4} aria-hidden="true" /> : <Check size={14} strokeWidth={2.4} aria-hidden="true" />}
+                <span className={`grid h-[26px] w-[26px] flex-none place-items-center rounded-full text-[#14202a] shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)] ${x.tone === "warn" ? "bg-[var(--dw-coral)]" : "bg-[var(--dw-mint)]"}`}>
+                  {x.tone === "warn" ? <TriangleAlert size={14} strokeWidth={2.4} aria-hidden="true" /> : <Check size={14} strokeWidth={2.4} aria-hidden="true" />}
                 </span>
-                <span className="min-w-0">{t.text}</span>
+                <span className="min-w-0">{x.text}</span>
+                {x.batal && siap && (
+                  <button type="button" className="-my-1 -mr-2 min-h-9 flex-none rounded-full px-3 underline underline-offset-[3px] hover:bg-white/15 [.dw[data-theme=dark]_&]:hover:bg-black/10"
+                    onClick={() => { x.batal?.(); setToasts((l) => l.filter((y) => y.id !== x.id)); toast(t("Data dikembalikan")); }}>
+                    {t("Batalkan hapus")}
+                  </button>
+                )}
               </motion.div>
             ))}
           </AnimatePresence>

@@ -18,6 +18,7 @@ import {
   labelTanggal,
   namaBulan,
   pad,
+  pembandingBulan,
   perBulan,
   perHari,
   perKategori,
@@ -202,7 +203,6 @@ function MonthlyChart({ trx, ym, anggaran }: { trx: Transaksi[]; ym: string; ang
   const [tahun, setTahun] = useState(tahunAktif);
   useEffect(() => { setTahun(tahunAktif); }, [tahunAktif]);
   const { total: data, jumlah } = perBulan(trx, tahun);
-  const prev = perBulan(trx, tahun - 1).total;
   const future = (i: number) => `${tahun}-${pad(i + 1)}` > kini;
   let def = 0;
   if (tahun === tahunAktif) def = idxAktif;
@@ -223,7 +223,9 @@ function MonthlyChart({ trx, ym, anggaran }: { trx: Transaksi[]; ym: string; ang
   const avg = terisi.length ? terisi.reduce((a, b) => a + b, 0) / terisi.length : 0;
   const totalTahun = data.reduce((a, b) => a + b, 0);
   const v = data[shown] ?? 0;
-  const before = shown > 0 ? data[shown - 1] : prev[11];
+  const ymShown = `${tahun}-${pad(shown + 1)}`;
+  const banding = pembandingBulan(trx, ymShown);
+  const before = banding.total;
   const mom = before > 0 && !future(shown) ? (v - before) / before : null;
   const over = (i: number) => anggaran > 0 && data[i] > anggaran;
   const H = plot.h || 238;
@@ -327,7 +329,7 @@ function MonthlyChart({ trx, ym, anggaran }: { trx: Transaksi[]; ym: string; ang
                   <div className="flex justify-between gap-[18px]"><dt className="opacity-70">{t("Pengeluaran")}</dt><dd className="m-0 font-semibold"><Count value={v} format={rupiah} duration={0.6} /></dd></div>
                   <div className="flex justify-between gap-[18px]"><dt className="opacity-70">{t("Transaksi")}</dt><dd className="m-0 font-semibold">{angka(jumlah[shown] ?? 0)}</dd></div>
                   <div className="flex justify-between gap-[18px]">
-                    <dt className="opacity-70">{t("vs bulan lalu")}</dt>
+                    <dt className="opacity-70">{ymShown === kini ? t("vs 1–{n} {bulan}", { n: banding.hari, bulan: namaBulan(true)[Number(banding.ym.slice(5, 7)) - 1] }) : t("vs bulan lalu")}</dt>
                     <dd className={`m-0 font-semibold ${mom === null ? "" : mom <= 0 ? "is-good" : "is-bad"}`}>{mom === null ? "—" : `${mom >= 0 ? "+" : "−"}${desimal(Math.abs(mom * 100))}%`}</dd>
                   </div>
                 </dl>
@@ -610,14 +612,13 @@ export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRi
   const total = totalDari(list);
   const hb = hariBerjalan(ym);
   const berjalan = ym === bulanIni();
-  const listPrev = trxBulan(data.transaksi, prevYm);
-  const prevSama = berjalan ? totalDari(listPrev.filter((t) => Number(t.tanggal.slice(8, 10)) <= hb)) : totalDari(listPrev);
-  const delta = prevSama > 0 ? (total - prevSama) / prevSama : null;
+  const banding = pembandingBulan(data.transaksi, ym);
+  const vs = berjalan ? t("vs periode sama bulan lalu") : t("vs bulan lalu");
+  const delta = banding.total > 0 ? (total - banding.total) / banding.total : null;
   const st = statusAnggaran(total, p.anggaran);
   const [judul, catatan] = pesanAnggaran(total, p.anggaran);
   const avgHari = hb ? total / hb : 0;
-  const avgPrev = totalDari(listPrev) / jumlahHari(prevYm);
-  const dAvg = avgPrev > 0 && hb ? (avgHari - avgPrev) / avgPrev : null;
+  const dAvg = banding.rataHari > 0 && hb ? (avgHari - banding.rataHari) / banding.rataHari : null;
   const perlu = data.barang.filter(perluBeli);
   const habis = perlu.filter((b) => b.stok <= 0).length;
   const last3 = [geserBulan(ym, -2), prevYm, ym].map((m) => totalDari(trxBulan(data.transaksi, m)));
@@ -642,7 +643,7 @@ export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRi
         <div className="grid grid-cols-12 gap-4 max-sm:gap-3">
           <section aria-label={t("Angka utama")} className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @min-[1000px]:grid-cols-4">
             <KpiTile i={0} tone="sky" label={berjalan ? t("Pengeluaran bulan ini") : t("Pengeluaran {bulan}", { bulan: labelBulan(ym, true) })} tip={t("Total semua transaksi di bulan aktif.")} value={total} format={rupiah}
-              badge={<Delta v={delta} good={(delta ?? 0) <= 0} />} sub={berjalan ? t("vs periode sama bulan lalu") : t("vs bulan lalu")} more={t("Lihat riwayat")} onMore={() => onGo("pengeluaran")}>
+              badge={<Delta v={delta} good={(delta ?? 0) <= 0} />} sub={vs} more={t("Lihat riwayat")} onMore={() => onGo("pengeluaran")}>
               <MiniBars values={last3} />
             </KpiTile>
             <KpiTile i={1} tone="mint" label={t("Sisa anggaran")} tip={t("Anggaran bulanan dikurangi pengeluaran bulan aktif.")} value={p.anggaran > 0 ? st.sisa : 0} format={p.anggaran > 0 ? rupiah : () => "—"}
@@ -650,7 +651,7 @@ export function DashboardView({ data, onBulan, onGo, onCatat, onCatatMasuk, onRi
               <MiniRing share={st.rasio} />
             </KpiTile>
             <KpiTile i={2} tone="lemon" label={t("Rata-rata per hari")} tip={t("Pengeluaran dibagi jumlah hari yang sudah berjalan.")} value={avgHari} format={rupiah}
-              badge={<Delta v={dAvg} good={(dAvg ?? 0) <= 0} />} sub={t("vs bulan lalu")} more={t("Lihat kalender")} onMore={() => document.getElementById("dw-kalender")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+              badge={<Delta v={dAvg} good={(dAvg ?? 0) <= 0} />} sub={vs} more={t("Lihat kalender")} onMore={() => document.getElementById("dw-kalender")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
               <Equaliser values={last10.length ? last10 : [0]} />
             </KpiTile>
             <KpiTile i={3} tone="coral" label={t("Stok perlu dibeli")} tip={t("Barang dengan stok di bawah atau sama dengan stok minimum.")} value={perlu.length} format={(n) => t("{n} barang", { n: Math.round(n) })}

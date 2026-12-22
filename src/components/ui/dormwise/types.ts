@@ -1,7 +1,8 @@
 export type View = "ringkasan" | "pengeluaran" | "stok" | "belanja" | "pengaturan";
 
 export type ToastTone = "ok" | "warn";
-export type ToastFn = (text: string, tone?: ToastTone) => void;
+/** batal diisi = pemberitahuan punya tombol "Batalkan hapus". */
+export type ToastFn = (text: string, tone?: ToastTone, batal?: () => void) => void;
 
 /** Membuka lembar tagihan rutin; ubah = id rutin yang diubah. */
 export interface CatatRutin {
