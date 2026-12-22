@@ -2,7 +2,7 @@
   "name": "dormwise-desktop",
   "productName": "DormWise",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DormWise versi desktop Windows: membungkus build web (folder induk) dengan Electron.",
   "author": "RV7",
   "main": "electron/main.cjs",
